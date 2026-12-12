@@ -7,6 +7,7 @@ import { AlertSeverity, DailyCheckIn, MedicationItem, PostOpInstruction, Timelin
 import { VivaceService } from './vivace.service';
 import { pressureBand, pressureBandFromText } from './pressure';
 import { spo2Band } from './spo2';
+import { mobilityLabels } from './mobility';
 
 type RecordTab = 'wounds' | 'timeline' | 'vitals' | 'meds' | 'care' | 'chat' | 'notes';
 
@@ -40,6 +41,7 @@ export class PatientRecordComponent {
   readonly pressureBandFromText = pressureBandFromText;
   readonly reopeningCheckIn = signal(false);
   readonly chatScroll = viewChild<ElementRef<HTMLElement>>('chatScroll');
+  readonly mobilityLabels = mobilityLabels;
   readonly chatSuggestions = ['Mantenha repouso e beba bastante água.', 'Envie uma foto do curativo pelo portal.', 'Vamos agendar o seu retorno. Qual o melhor horário?'];
 
   constructor() {

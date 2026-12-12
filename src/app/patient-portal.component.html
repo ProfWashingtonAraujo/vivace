@@ -16,7 +16,7 @@
 
       <section class="content-card space-y-4">
         <div class="flex justify-between gap-3"><div><h2 class="font-bold">Check-in de recuperação de hoje</h2><p class="text-xs text-[#52627A]">@if (todayCheckIn(); as checkin) { Dor {{ checkin.painLevel }}/10 · Temperatura {{ checkin.temperature }}°C } @else { Você ainda não registrou sua avaliação. }</p></div><span class="text-xs font-bold px-3 py-1 h-fit rounded-xl bg-[#D1FAE5] text-[#0B5CAB]">{{ checkInOpen() ? 'Pendente' : 'Enviado hoje' }}</span></div>
-        @if (todayCheckIn(); as checkin) {<div class="grid grid-cols-2 sm:grid-cols-5 gap-2"><div class="summary-stat">Dor<strong>{{ checkin.painLevel }}/10</strong></div><div class="summary-stat">Temperatura<strong>{{ checkin.temperature }}°C</strong></div><div class="summary-stat">Saturação<strong>{{ checkin.spo2 == null ? 'Sem medição' : checkin.spo2 + '%' }}</strong></div><div class="summary-stat">Mobilidade<strong>{{ checkin.mobilityScore.replace('_', ' ') }}</strong></div><div class="summary-stat">Foto<strong>{{ checkin.photoUploaded ? 'Enviada' : 'Sem foto' }}</strong></div></div>}
+        @if (todayCheckIn(); as checkin) {<div class="grid grid-cols-2 sm:grid-cols-5 gap-2"><div class="summary-stat">Dor<strong>{{ checkin.painLevel }}/10</strong></div><div class="summary-stat">Temperatura<strong>{{ checkin.temperature }}°C</strong></div><div class="summary-stat">Saturação<strong>{{ checkin.spo2 == null ? 'Sem medição' : checkin.spo2 + '%' }}</strong></div><div class="summary-stat">Mobilidade<strong>{{ mobilityLabels[checkin.mobilityScore] }}</strong></div><div class="summary-stat">Foto<strong>{{ checkin.photoUploaded ? 'Enviada' : 'Sem foto' }}</strong></div></div>}
         <button type="button" (click)="activeTab.set('checkin')" class="w-full py-3 bg-[#0B5CAB] text-white text-sm font-bold rounded-2xl">{{ checkInOpen() ? 'Fazer check-in agora' : 'Ver calendário de check-ins' }}</button>
       </section>
 
@@ -33,7 +33,7 @@
     <div ngTabPanel value="checkin">
     @if (activeTab() === 'checkin') {
       <section class="content-card space-y-3" aria-label="Calendário de check-ins">
-        <div class="flex items-center justify-between gap-3"><h2 class="font-bold">Seus check-ins</h2><div class="flex items-center gap-1"><button type="button" (click)="shiftMonth(-1)" aria-label="Mês anterior" class="min-h-9 px-3 rounded-xl bg-[#F8FAFC] font-bold">‹</button><strong class="text-sm capitalize w-36 text-center">{{ monthTitle() }}</strong><button type="button" (click)="shiftMonth(1)" aria-label="Próximo mês" class="min-h-9 px-3 rounded-xl bg-[#F8FAFC] font-bold">›</button></div></div>
+        <div class="flex items-center justify-between gap-3"><h2 class="font-bold">Seus check-ins</h2><div class="flex items-center gap-1"><button type="button" (click)="shiftMonth(-1)" aria-label="Mês anterior" class="min-h-9 px-3 rounded-xl bg-[#F8FAFC] font-bold">‹</button><strong class="text-sm first-letter:uppercase w-36 text-center">{{ monthTitle() }}</strong><button type="button" (click)="shiftMonth(1)" aria-label="Próximo mês" class="min-h-9 px-3 rounded-xl bg-[#F8FAFC] font-bold">›</button></div></div>
         <div class="grid grid-cols-7 gap-1 text-center text-xs">
           @for (weekDay of weekDays; track $index) {<span class="font-bold text-[#52627A]">{{ weekDay }}</span>}
           @for (cell of calendarCells(); track $index) {
@@ -45,7 +45,7 @@
       @if (checkInSaved()) {
         <section class="content-card text-center py-10"><div class="w-16 h-16 mx-auto rounded-3xl bg-[#D1FAE5] text-[#0B5CAB] grid place-items-center text-2xl">✓</div><h2 class="text-2xl font-bold mt-4">Check-in registrado!</h2><p class="text-sm text-[#52627A] mt-2">Os dados foram adicionados ao acompanhamento da equipe.</p>@if (painLevel >= 7 || temperature >= 37.8 || (spo2 !== null && spo2 < 90) || (!pressureInvalid() && pressureBand(systolic, diastolic).critical)) {<p class="mt-4 p-4 bg-[#FFE5E0] text-[#C2412D] rounded-2xl text-xs font-bold">Um alerta prioritário foi gerado para a equipe.</p>}<button type="button" (click)="finishCheckIn()" class="mt-5 px-7 py-3 bg-[#0B5CAB] text-white rounded-2xl text-xs font-bold">Voltar ao início</button></section>
       } @else if (!checkInOpen()) {
-        <section class="content-card text-center py-8"><div class="w-14 h-14 mx-auto rounded-3xl bg-[#D1FAE5] text-[#0B5CAB] grid place-items-center text-2xl">✓</div><h2 class="text-xl font-bold mt-4">O check-in de hoje já foi feito</h2><p class="text-sm text-[#52627A] mt-2">O check-in de hoje já foi enviado. Se precisar corrigir algo, peça à equipe para reabri-lo.</p></section>
+        <section class="content-card text-center py-8"><div class="w-14 h-14 mx-auto rounded-3xl bg-[#D1FAE5] text-[#0B5CAB] grid place-items-center text-2xl">✓</div><h2 class="text-xl font-bold mt-4">O check-in de hoje já foi feito</h2><p class="text-sm text-[#52627A] mt-2">Se precisar corrigir algo, peça à equipe para reabri-lo.</p></section>
       } @else {
         <section class="content-card space-y-6"><div><span class="text-xs font-bold text-[#0B5CAB] bg-[#D1FAE5] px-3 py-1 rounded-full">Check-in diário · D+{{ patient.postOpDay }}</span><h2 class="text-2xl font-bold mt-3">Como você está se sentindo?</h2><p class="text-sm text-[#52627A]">Leva cerca de dois minutos.</p></div>
           <form (ngSubmit)="submitCheckIn()" class="space-y-5">
@@ -76,7 +76,7 @@
               }
               @if (photoError()) {<p role="alert" class="mt-2 text-xs font-bold text-[#BE123C]">{{ photoError() }}</p>}
             </fieldset>
-            <fieldset class="form-section"><legend>6. Recado para a equipe</legend><textarea name="notes" [(ngModel)]="notes" rows="3" class="w-full p-3 bg-white border border-[#D9E2EC] rounded-xl text-sm" placeholder="Conte qualquer dúvida ou sensação..."></textarea></fieldset>
+            <fieldset class="form-section"><legend>8. Recado para a equipe</legend><textarea name="notes" [(ngModel)]="notes" rows="3" class="w-full p-3 bg-white border border-[#D9E2EC] rounded-xl text-sm" placeholder="Conte qualquer dúvida ou sensação..."></textarea></fieldset>
             <button [disabled]="savingCheckIn() || spo2Invalid() || pressureInvalid() || pulseInvalid()" class="w-full py-4 bg-[#0B5CAB] text-white text-sm font-bold rounded-2xl disabled:opacity-60">{{ savingCheckIn() ? 'Salvando...' : 'Concluir e enviar check-in' }}</button>
           </form>
         </section>

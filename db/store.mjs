@@ -858,7 +858,7 @@ const updatePerson = (kind, session, { id, values, version }) =>
     const before = await readPerson(client, kind, id);
     if (!before) throw notFoundOf(config.label);
     if (kind === 'admin' && before.isSuper && values.isSuper === false && await otherSuperAdmins(client, id) === 0) {
-      throw conflict('Last super administrator', 'Não é possível retirar o último super administrador');
+      throw conflict('Last super administrator', 'Não é possível retirar o último superadministrador');
     }
     const assignments = [];
     const params = [id, version];
@@ -933,7 +933,7 @@ export const deleteAdmin = (session, { id, version }) =>
     if (!current) throw notFoundOf('Administrator');
     if (current.version !== version) throw versionConflict(current);
     if (current.isSuper && await otherSuperAdmins(client, id) === 0) {
-      throw conflict('Last super administrator', 'Não é possível apagar o último super administrador');
+      throw conflict('Last super administrator', 'Não é possível apagar o último superadministrador');
     }
     const total = (await client.query('SELECT count(*)::int AS total FROM admins')).rows[0].total;
     if (total <= 1) throw conflict('Last administrator', 'Não é possível apagar o último administrador');

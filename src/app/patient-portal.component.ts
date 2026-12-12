@@ -5,6 +5,7 @@ import { DailyCheckIn } from '../types';
 import { VivaceService } from './vivace.service';
 import { pressureBand } from './pressure';
 import { spo2Band } from './spo2';
+import { mobilityLabels } from './mobility';
 
 type PatientTab = 'summary' | 'checkin' | 'medications' | 'care' | 'messages';
 
@@ -102,6 +103,7 @@ export class PatientPortalComponent {
   systolic: number | null = null;
   diastolic: number | null = null;
   pulse: number | null = null;
+  readonly mobilityLabels = mobilityLabels;
   readonly pressureBand = pressureBand;
   readonly spo2Band = spo2Band;
   mobilityScore: DailyCheckIn['mobilityScore'] = 'caminha_pouco';
@@ -111,7 +113,7 @@ export class PatientPortalComponent {
   message = '';
 
   readonly availableSymptoms = [
-    'Ardor no local da cirurgia', 'Gases ou estômago cheio', 'Dor no ombro ou costas',
+    'Ardor no local da cirurgia', 'Gases ou estômago cheio', 'Dor no ombro ou nas costas',
     'Náusea ou falta de apetite', 'Inchaço moderado', 'Tontura ao levantar',
     'Intestino preso', 'Sensação de cansaço'
   ];

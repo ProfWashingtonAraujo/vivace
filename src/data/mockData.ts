@@ -251,7 +251,7 @@ export const INITIAL_PATIENTS: Patient[] = [
         id: 'cn-1',
         author: 'Rafaely Carvalho',
         date: '11/05/2025 10:00',
-        text: 'Paciente orientada quanto a analgesia escalonada. Retorno ambulatorial agendado para D+10 (20/05) para avaliação física e remoção de pontos se indicado.'
+        text: 'Paciente orientada quanto à analgesia escalonada. Retorno ambulatorial agendado para D+10 (20/05) para avaliação física e remoção de pontos se indicado.'
       }
     ]
   },
@@ -503,7 +503,7 @@ export const INITIAL_PATIENTS: Patient[] = [
         sender: 'paciente',
         senderName: 'Beatriz Lima',
         timestamp: 'Hoje às 08:00',
-        text: 'Bom dia equipe! Confirmadíssimo meu retorno às 16h hoje!',
+        text: 'Bom dia, equipe! Confirmadíssimo meu retorno às 16h hoje!',
         isRead: true
       },
       {
@@ -511,7 +511,7 @@ export const INITIAL_PATIENTS: Patient[] = [
         sender: 'equipe',
         senderName: 'Rafaely Carvalho',
         timestamp: 'Hoje às 08:15',
-        text: 'Bom dia Beatriz! Confirmado, te espero no consultório para retirarmos o curativo e avaliarmos o resultado inicial. Parabéns pelo cuidado impecável na recuperação!',
+        text: 'Bom dia, Beatriz! Confirmado, te espero no consultório para retirarmos o curativo e avaliarmos o resultado inicial. Parabéns pelo cuidado impecável na recuperação!',
         isRead: true
       }
     ],
