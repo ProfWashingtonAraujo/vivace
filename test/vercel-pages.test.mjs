@@ -35,3 +35,9 @@ test('vercel.json reescreve /entrar e redireciona /landing.html', () => {
 test('o aplicativo resolve os arquivos a partir da raiz', () => {
   assert.match(readFileSync('index.html', 'utf8'), /<base href="\/"/);
 });
+
+test('a landing leva ao login pelo topo, pelo meio e pelo rodapé', () => {
+  const html = readFileSync('public/landing.html', 'utf8');
+  assert.equal(html.match(/href="\/entrar"/g)?.length, 3);
+  assert.doesNotMatch(html, /href="\/"/);
+});
