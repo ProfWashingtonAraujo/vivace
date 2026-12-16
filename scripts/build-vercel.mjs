@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cspAllowsApi } from './vercel-headers.mjs';
+import { arrangePages } from './vercel-pages.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiUrl = (process.env.VIVACE_API_URL ?? '').trim();
@@ -29,5 +30,7 @@ const result = spawnSync(process.execPath, [
   '--define',
   `VIVACE_API_URL=${JSON.stringify(apiUrl)}`
 ], { cwd: root, stdio: 'inherit' });
+
+if (result.status === 0) arrangePages(join(root, 'dist', 'browser'));
 
 process.exit(result.status ?? 1);

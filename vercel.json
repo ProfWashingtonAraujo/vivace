@@ -4,6 +4,8 @@
   "installCommand": "npm install",
   "buildCommand": "npm run build:vercel",
   "outputDirectory": "dist/browser",
+  "rewrites": [{ "source": "/entrar", "destination": "/entrar.html" }],
+  "redirects": [{ "source": "/landing.html", "destination": "/", "permanent": false }],
   "headers": [
     {
       "source": "/(.*)",
