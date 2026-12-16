@@ -28,7 +28,11 @@ test('sem landing.html falha e não mexe no aplicativo', t => {
 
 test('vercel.json reescreve /entrar e redireciona /landing.html', () => {
   const config = JSON.parse(readFileSync('vercel.json', 'utf8'));
-  assert.deepEqual(config.rewrites, [{ source: '/entrar', destination: '/entrar.html' }]);
+  // A Vercel compara a origem de forma estrita: /entrar não casa com /entrar/.
+  assert.deepEqual(config.rewrites, [
+    { source: '/entrar', destination: '/entrar.html' },
+    { source: '/entrar/', destination: '/entrar.html' }
+  ]);
   assert.deepEqual(config.redirects, [{ source: '/landing.html', destination: '/', permanent: false }]);
 });
 
