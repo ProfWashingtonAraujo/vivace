@@ -45,3 +45,8 @@ test('a landing leva ao login pelo topo, pelo meio e pelo rodapé', () => {
   assert.equal(html.match(/href="\/entrar"/g)?.length, 3);
   assert.doesNotMatch(html, /href="\/"/);
 });
+
+test('o login tem um link de volta para a landing', () => {
+  const html = readFileSync('src/app/auth.component.html', 'utf8');
+  assert.match(html, /<a href="\/"[^>]*>Voltar para o site<\/a>/);
+});
