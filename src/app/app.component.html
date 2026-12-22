@@ -12,20 +12,28 @@
         </div>
 
         <div class="flex items-center gap-1 sm:gap-3 shrink-0">
-          @if (vivace.currentRole() === 'professional') {
+          @if (vivace.currentRole() === 'professional' && vivace.loadStatus() === 'ready') {
             <div class="relative">
               <button type="button" (click)="showAlerts.set(!showAlerts())" class="relative px-3 py-2 bg-[#F8FAFC] rounded-xl text-xs font-bold text-[#52627A]" aria-label="Abrir alertas">Alertas @if (alertPatients().length) {<span class="ml-1 px-1.5 py-0.5 bg-[#FF7F66] text-white rounded-full">{{ alertPatients().length }}</span>}</button>
               @if (showAlerts()) {<div class="fixed inset-x-3 top-[4.75rem] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96 p-4 bg-white rounded-3xl shadow-xl border border-[#D9E2EC]"><h2 class="text-xs font-bold text-[#0B5CAB] pb-2 border-b">Triagem em aberto</h2><div class="space-y-2 mt-2 max-h-72 overflow-y-auto">@for (patient of alertPatients(); track patient.id) {<button type="button" (click)="openPatient(patient.id)" class="w-full p-3 bg-[#F8FAFC] hover:bg-[#E6F0FA] rounded-2xl text-left"><strong class="text-xs">{{ patient.name }} · D+{{ patient.postOpDay }}</strong><span class="block text-xs text-[#52627A]">{{ patient.status === 'critico' ? 'Alerta crítico' : patient.status === 'atencao' ? 'Atenção clínica' : 'Foto pendente' }} · Dor {{ patient.currentPain }}/10 · {{ patient.currentTemp }}°C</span></button>} @empty {<p class="py-5 text-center text-xs text-[#52627A]">Nenhum alerta em aberto.</p>}</div></div>}
             </div>
           }
 
-          <div class="flex items-center gap-1 sm:gap-2 pl-2 border-l">@if (vivace.currentRole() === 'admin' && vivace.currentAdmin()?.avatar) {<img [src]="vivace.currentAdmin()!.avatar" alt="Usuário" class="w-8 h-8 rounded-full object-cover" />} @else if (vivace.currentRole() === 'admin') {<span aria-hidden="true" class="w-8 h-8 rounded-full bg-[#E6F0FA] text-[#0B5CAB] grid place-items-center text-sm font-bold">{{ (vivace.sessionName() || 'A').charAt(0).toUpperCase() }}</span>} @else {<img [src]="vivace.currentRole() === 'patient' ? vivace.selectedPatient().avatar : vivace.currentProfessional().avatar" alt="Usuário" class="w-8 h-8 rounded-full object-cover" />}<div class="hidden lg:block"><strong class="block text-xs">{{ vivace.currentRole() === 'professional' ? vivace.currentProfessional().name : vivace.currentRole() === 'patient' ? vivace.selectedPatient().name : (vivace.sessionName() || 'Administração Vivace') }}</strong><small class="block text-xs text-[#52627A]">{{ vivace.currentRole() === 'professional' ? vivace.currentProfessional().crmCoren : vivace.currentRole() === 'patient' ? 'Paciente em recuperação' : (vivace.isSuperAdmin() ? 'Superadministrador' : 'Administrador') }}</small></div><button type="button" (click)="logout()" title="Sair" class="min-h-10 px-2 text-[#C2412D] text-sm font-bold">Sair</button></div>
+          <div class="flex items-center gap-1 sm:gap-2 pl-2 border-l">@if (vivace.loadStatus() === 'ready') {@if (vivace.currentRole() === 'admin' && vivace.currentAdmin()?.avatar) {<img [src]="vivace.currentAdmin()!.avatar" alt="Usuário" class="w-8 h-8 rounded-full object-cover" />} @else if (vivace.currentRole() === 'admin') {<span aria-hidden="true" class="w-8 h-8 rounded-full bg-[#E6F0FA] text-[#0B5CAB] grid place-items-center text-sm font-bold">{{ (vivace.sessionName() || 'A').charAt(0).toUpperCase() }}</span>} @else {<img [src]="vivace.currentRole() === 'patient' ? vivace.selectedPatient().avatar : vivace.currentProfessional().avatar" alt="Usuário" class="w-8 h-8 rounded-full object-cover" />}<div class="hidden lg:block"><strong class="block text-xs">{{ vivace.currentRole() === 'professional' ? vivace.currentProfessional().name : vivace.currentRole() === 'patient' ? vivace.selectedPatient().name : (vivace.sessionName() || 'Administração Vivace') }}</strong><small class="block text-xs text-[#52627A]">{{ vivace.currentRole() === 'professional' ? vivace.currentProfessional().crmCoren : vivace.currentRole() === 'patient' ? 'Paciente em recuperação' : (vivace.isSuperAdmin() ? 'Superadministrador' : 'Administrador') }}</small></div>}<button type="button" (click)="logout()" title="Sair" class="min-h-10 px-2 text-[#C2412D] text-sm font-bold">Sair</button></div>
         </div>
       </div>
     </header>
 
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-      @if (vivace.currentRole() === 'professional') {
+      @if (vivace.loadStatus() === 'loading') {
+        <p role="status" class="py-16 text-center text-sm font-bold text-[#52627A]">{{ vivace.currentRole() === 'admin' ? 'Carregando cadastros…' : vivace.currentRole() === 'patient' ? 'Carregando seu acompanhamento…' : 'Carregando pacientes…' }}<span class="block mt-2 text-xs font-normal">Se o sistema estava parado, isso pode levar até um minuto.</span></p>
+      } @else if (vivace.loadStatus() === 'error') {
+        <div role="alert" class="py-16 text-center">
+          <p class="text-sm font-bold text-[#C2412D]">Não foi possível carregar os dados.</p>
+          <p class="mt-1 text-xs text-[#52627A]">Verifique a conexão e tente novamente.</p>
+          <button type="button" (click)="vivace.retryLoad()" class="mt-4 px-5 py-3 bg-[#0B5CAB] hover:bg-[#094A8C] text-white rounded-xl text-sm font-bold">Tentar novamente</button>
+        </div>
+      } @else if (vivace.currentRole() === 'professional') {
         @if (viewingRecordId(); as patientId) {
           <vivace-patient-record [patientId]="patientId" (back)="viewingRecordId.set(null)" />
         } @else {

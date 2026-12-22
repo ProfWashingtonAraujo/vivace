@@ -1,5 +1,4 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
-import { CURRENT_ADMIN, CURRENT_PROFESSIONAL, INITIAL_PATIENTS } from '../data/mockData';
 import { createSseParser } from './sse-parser';
 import { AdminUser, AlertSeverity, ChatMessage, DailyCheckIn, MedicationItem, Patient, PostOpInstruction, ProfessionalUser, UserRole, WoundPhoto } from '../types';
 
@@ -37,12 +36,18 @@ export interface LoginResult {
   message: string;
 }
 
+// Reserva enquanto o cadastro de quem entrou não chegou do servidor.
+const NO_PROFESSIONAL: ProfessionalUser = { id: '', name: '', role: '', crmCoren: '', avatar: '', email: '', specialty: '' };
+
 @Injectable({ providedIn: 'root' })
 export class VivaceService {
   private readonly storedSession = this.loadSession();
   private readonly patientsState = signal<Patient[]>(this.loadPatients());
   private readonly professionalsState = signal<ProfessionalUser[]>(this.loadProfessionals());
-  private readonly adminsState = signal<AdminUser[]>([structuredClone(CURRENT_ADMIN)]);
+  private readonly adminsState = signal<AdminUser[]>([]);
+  // Nada é mostrado antes de o servidor responder. Com a cópia guardada nesta aba
+  // (recarregar a página) os dados reais já estão na mão.
+  readonly loadStatus = signal<'loading' | 'ready' | 'error'>(this.hasCachedState() ? 'ready' : 'loading');
   private noticeTimer = 0;
   private token = this.storedSession?.token ?? '';
   private eventsAbort: AbortController | null = null;
@@ -50,7 +55,7 @@ export class VivaceService {
   readonly patients = this.patientsState.asReadonly();
   readonly professionals = this.professionalsState.asReadonly();
   readonly admins = this.adminsState.asReadonly();
-  readonly activePatientId = signal(this.storedSession?.role === 'patient' ? this.storedSession.patientId : 'pat-1');
+  readonly activePatientId = signal(this.storedSession?.role === 'patient' ? this.storedSession.patientId : '');
   readonly currentRole = signal<UserRole>(this.storedSession?.role ?? 'professional');
   readonly isLoggedIn = signal(this.storedSession !== null);
   // Aviso de falha ou conflito de uma gravação, mostrado pelo shell do app.
@@ -63,18 +68,18 @@ export class VivaceService {
   readonly currentProfessional = computed(() =>
     this.professionals().find(professional => professional.id === this.sessionUserId()) ?? this.professionalUser());
   readonly isSuperAdmin = computed(() => this.currentAdmin()?.isSuper === true);
-  readonly professionalUser = computed(() => this.professionals()[0] ?? CURRENT_PROFESSIONAL);
+  readonly professionalUser = computed(() => this.professionals()[0] ?? NO_PROFESSIONAL);
   readonly selectedPatient = computed(() =>
     this.patients().find(patient => patient.id === this.activePatientId()) ?? this.patients()[0]
   );
 
   constructor() {
     this.purgeLegacyClinicalCache();
-    this.patientsState.update(patients => this.assignPrimaryProfessional(patients, this.professionalUser()));
     effect(() => {
       const patients = this.patients();
-      // Deslogado não há o que guardar: o estado é o de demonstração do bundle.
-      if (!this.isLoggedIn()) return;
+      // Só se guarda o que veio do servidor: uma lista vazia de antes da resposta
+      // faria a próxima carga afirmar que não há pacientes.
+      if (!this.isLoggedIn() || this.loadStatus() !== 'ready') return;
       try {
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
       } catch {
@@ -422,12 +427,6 @@ export class VivaceService {
     return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=E6F0FA&color=0B5CAB`;
   }
 
-  private assignPrimaryProfessional(patients: Patient[], professional: ProfessionalUser): Patient[] {
-    const defaultSurgeon = `${CURRENT_PROFESSIONAL.name} (${CURRENT_PROFESSIONAL.crmCoren})`;
-    const updatedSurgeon = `${professional.name} (${professional.crmCoren})`;
-    return patients.map(patient => patient.surgeon === defaultSurgeon ? { ...patient, surgeon: updatedSurgeon } : patient);
-  }
-
   private async loadSharedState(): Promise<void> {
     if (!this.token) return;
     const requestToken = this.token;
@@ -441,13 +440,13 @@ export class VivaceService {
         await this.handleUnauthorized();
         return;
       }
-      if (!response.ok) return;
+      if (!response.ok) {
+        this.loadFailed();
+        return;
+      }
       const state = await response.json() as { patients?: Patient[]; professionals?: ProfessionalUser[]; admins?: AdminUser[] };
       if (this.token !== requestToken) return;
-      const professional = state.professionals?.[0] ?? this.professionalUser();
-      const patients = state.patients
-        ? this.assignPrimaryProfessional(state.patients.map(patient => this.normalizePatient(patient)), professional)
-        : undefined;
+      const patients = state.patients?.map(patient => this.normalizePatient(patient));
       if (Array.isArray(patients) && JSON.stringify(patients) !== JSON.stringify(this.patients())) {
         this.patientsState.set(patients);
       }
@@ -457,9 +456,20 @@ export class VivaceService {
       if (Array.isArray(state.admins) && state.admins.length && JSON.stringify(state.admins) !== JSON.stringify(this.admins())) {
         this.adminsState.set(state.admins);
       }
+      this.loadStatus.set('ready');
     } catch {
-      // Sem a API, a tela fica com o último estado carregado.
+      // Sem a API, a tela fica com o último estado carregado; sem nenhum, avisa.
+      if (this.token === requestToken) this.loadFailed();
     }
+  }
+
+  private loadFailed(): void {
+    if (this.loadStatus() !== 'ready') this.loadStatus.set('error');
+  }
+
+  retryLoad(): void {
+    this.loadStatus.set('loading');
+    void this.loadSharedState();
   }
 
   private async handleUnauthorized(): Promise<void> {
@@ -562,10 +572,11 @@ export class VivaceService {
   // usuário do mesmo computador herdava o cache.
   private clearClinicalData(): void {
     this.notice.set(null);
-    this.patientsState.set(structuredClone(INITIAL_PATIENTS).map(patient => this.normalizePatient(patient)));
-    this.professionalsState.set([structuredClone(CURRENT_PROFESSIONAL)]);
-    this.adminsState.set([structuredClone(CURRENT_ADMIN)]);
-    this.activePatientId.set('pat-1');
+    this.loadStatus.set('loading');
+    this.patientsState.set([]);
+    this.professionalsState.set([]);
+    this.adminsState.set([]);
+    this.activePatientId.set('');
     try {
       for (const key of [STORAGE_KEY, PROFESSIONALS_STORAGE_KEY, SYNC_PENDING_STORAGE_KEY]) {
         sessionStorage.removeItem(key);
@@ -588,14 +599,22 @@ export class VivaceService {
     }
   }
 
+  private hasCachedState(): boolean {
+    try {
+      return this.storedSession !== null && sessionStorage.getItem(STORAGE_KEY) !== null;
+    } catch {
+      return false;
+    }
+  }
+
   private loadPatients(): Patient[] {
     try {
       const value = sessionStorage.getItem(STORAGE_KEY);
       if (value) return (JSON.parse(value) as Patient[]).map(patient => this.normalizePatient(patient));
     } catch {
-      // Fall back to bundled demonstration data.
+      // Sem cópia legível, espera o servidor.
     }
-    return structuredClone(INITIAL_PATIENTS).map(patient => this.normalizePatient(patient));
+    return [];
   }
 
   private loadProfessionals(): ProfessionalUser[] {
@@ -603,9 +622,9 @@ export class VivaceService {
       const value = sessionStorage.getItem(PROFESSIONALS_STORAGE_KEY);
       if (value) return JSON.parse(value) as ProfessionalUser[];
     } catch {
-      // Fall back to bundled demonstration data.
+      // Sem cópia legível, espera o servidor.
     }
-    return [structuredClone(CURRENT_PROFESSIONAL)];
+    return [];
   }
 
   private loadSession(): StoredSession | null {
