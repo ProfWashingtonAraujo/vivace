@@ -5,6 +5,7 @@ import { VivaceService } from './vivace.service';
 
 interface AdminFormModel {
   name: string;
+  username: string;
   email: string;
   isSuper: boolean;
   password: string;
@@ -167,7 +168,7 @@ export class AdminDashboardComponent {
     this.adminFormOpen.set(true);
     this.editingAdminId.set(admin.id);
     this.editingAdminVersion = admin.version;
-    this.adminModel.set({ name: admin.name, email: admin.email, isSuper: admin.isSuper === true, password: '', passwordConfirmation: '' });
+    this.adminModel.set({ name: admin.name, username: admin.username, email: admin.email, isSuper: admin.isSuper === true, password: '', passwordConfirmation: '' });
     this.adminAvatar.set(admin.avatar ?? '');
     this.adminAvatarError.set('');
   }
@@ -183,15 +184,19 @@ export class AdminDashboardComponent {
   saveAdmin(event: Event): void {
     event.preventDefault();
     const id = this.editingAdminId();
-    const { name, email, isSuper, password, passwordConfirmation } = this.adminModel();
+    const { name, username, email, isSuper, password, passwordConfirmation } = this.adminModel();
     if (!name.trim() || !email.trim()) {
       this.showFeedback('Informe o nome e o e-mail do administrador.', true);
+      return;
+    }
+    if (!/^[a-z0-9._-]{3,30}$/.test(username.trim().toLowerCase())) {
+      this.showFeedback('O usuário precisa ter de 3 a 30 caracteres: letras sem acento, números, ponto, hífen ou sublinhado.', true);
       return;
     }
     if (!this.passwordIsValid(password, passwordConfirmation, !id)) return;
     void submit(this.adminForm, async () => {
       // Quem não é super não manda `isSuper`: o servidor recusa a tentativa de se promover.
-      const values = { name: name.trim(), email: email.trim(), password, avatar: this.adminAvatar(), ...(this.vivace.isSuperAdmin() ? { isSuper } : {}) };
+      const values = { name: name.trim(), username: username.trim().toLowerCase(), email: email.trim(), password, avatar: this.adminAvatar(), ...(this.vivace.isSuperAdmin() ? { isSuper } : {}) };
       const saved = id
         ? await this.vivace.updateAdmin(id, values, this.editingAdminVersion)
         : await this.vivace.addAdmin(values);
@@ -224,7 +229,7 @@ export class AdminDashboardComponent {
   }
 
   private emptyAdmin(): AdminFormModel {
-    return { name: '', email: '', isSuper: false, password: '', passwordConfirmation: '' };
+    return { name: '', username: '', email: '', isSuper: false, password: '', passwordConfirmation: '' };
   }
 
   private showFeedback(message: string, error = false): void {

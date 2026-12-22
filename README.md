@@ -127,7 +127,7 @@ VIVACE_FRONTEND_PORT=4321 VIVACE_API_PORT=4001 npm run dev
 - `MIGRATION_DATABASE_URL`: conexão usada pelas migrações, pelo provisionamento e pelo import, que precisam de privilégio de dono. **O servidor da API não a usa**: ele roda só como `vivace_api` (um teste falha se o código de runtime voltar a abrir conexão de dono).
 - `VIVACE_SKIP_FRONTEND=true`: inicia apenas a API
 - `VIVACE_SESSION_TTL_MS`: validade da sessão em milissegundos (padrão `28800000`, 8 horas)
-- `VIVACE_BOOTSTRAP_EMAIL` / `VIVACE_BOOTSTRAP_PASSWORD`: credenciais do administrador inicial. Em desenvolvimento o padrão é `admin@vivace.med.br` / `vivace-demo`. **Hospedado (Render ou `NODE_ENV=production`) a API não sobe** sem uma `VIVACE_BOOTSTRAP_PASSWORD` própria, com pelo menos 10 caracteres e diferente de `vivace-demo`.
+- `VIVACE_BOOTSTRAP_EMAIL` / `VIVACE_BOOTSTRAP_PASSWORD`: credenciais do administrador inicial. O administrador inicial entra com o usuário `admin`; o e-mail é só contato. Em desenvolvimento o padrão é `admin@vivace.med.br` / `vivace-demo`. **Hospedado (Render ou `NODE_ENV=production`) a API não sobe** sem uma `VIVACE_BOOTSTRAP_PASSWORD` própria, com pelo menos 10 caracteres e diferente de `vivace-demo`.
 - `VIVACE_ALLOWED_ORIGINS`: origens extras liberadas no CORS, separadas por vírgula
 
 Verifique se as portas estão livres antes de iniciar:
@@ -180,7 +180,7 @@ Contas de demonstração (senha `vivace-demo`):
 | --- | --- |
 | Profissional | `Rafaely Carvalho` ou `rafaely.carvalho@vivace.med.br` |
 | Paciente | `mariana` ou `mariana.souza@email.com` |
-| Administração | `admin@vivace.med.br` |
+| Administração | `admin` (só o usuário; e-mail não entra) |
 
 No primeiro acesso a API cria a conta de administração inicial. Ao entrar como administrador, todas as senhas ainda em texto plano da base são convertidas para `scrypt`.
 
@@ -271,7 +271,7 @@ Quem cria entra na equipe como cirurgião (gatilho do banco). O admin cria sem e
 
 ### Profissionais, administradores e status (fase 2, áreas 4 e 5)
 
-Só o **admin** cadastra profissionais e administradores. `POST /api/professionals` e `POST /api/admins` (`{ name, email, password, ... }`, mais `role`, `crmCoren`, `specialty` e `avatar` para o profissional), `PATCH` e `DELETE` em `/:id` com `If-Match` (as mesmas regras `428`, `400` e `409` com o item atual das demais entidades; a migração `019` deu `version` aos administradores) e `PUT /:id/password`. Id, versão e posição são do servidor; e-mail repetido responde `409`; trocar a senha ou apagar a conta encerra as sessões dela.
+Só o **admin** cadastra profissionais e administradores. `POST /api/professionals` e `POST /api/admins` (`{ name, email, password, ... }`; o administrador exige também `username`, único, de 3 a 30 caracteres `a-z 0-9 . _ -`, que é a única forma de ele entrar (usuário repetido, ou igual ao que um paciente ou profissional usa para entrar, responde `409`), mais `role`, `crmCoren`, `specialty` e `avatar` para o profissional), `PATCH` e `DELETE` em `/:id` com `If-Match` (as mesmas regras `428`, `400` e `409` com o item atual das demais entidades; a migração `019` deu `version` aos administradores) e `PUT /:id/password`. Id, versão e posição são do servidor; e-mail repetido responde `409`; trocar a senha ou apagar a conta encerra as sessões dela.
 
 Apagar um **profissional** leva a equipe dele junto, e os pacientes em que ele era o único membro ficam sem equipe (só o admin os vê). A resposta traz `patientsWithoutTeam` com os ids, para o admin saber a quem atribuir uma equipe. Apagar o **último administrador** responde `409`; um lock serializa duas exclusões simultâneas, que de outro modo passariam as duas.
 

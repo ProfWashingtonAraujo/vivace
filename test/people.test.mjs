@@ -44,12 +44,12 @@ describe('validateProfessional', () => {
 });
 
 describe('validateAdmin', () => {
-  const admin = { name: 'Admin', email: 'adm@vivace.med.br', password: 'senha-ok-123' };
+  const admin = { name: 'Admin', username: 'adm', email: 'adm@vivace.med.br', password: 'senha-ok-123' };
 
   it('aceita nome, e-mail, senha e isSuper; so devolve esses campos, e isSuper comeca falso', () => {
     const result = validateAdmin({ ...admin, id: 'x', version: 9, role: 'x' });
     assert.equal(result.ok, true);
-    assert.deepEqual(Object.keys(result.values).sort(), ['avatar', 'email', 'isSuper', 'name']);
+    assert.deepEqual(Object.keys(result.values).sort(), ['avatar', 'email', 'isSuper', 'name', 'username']);
     assert.equal(result.values.avatar, '');
     assert.equal(validateAdmin({ ...admin, avatar: 'http://inseguro/x.png' }).ok, false);
     assert.equal(validateAdmin({ ...admin, avatar: 'https://exemplo.com/x.png' }).values.avatar, 'https://exemplo.com/x.png');
@@ -61,6 +61,14 @@ describe('validateAdmin', () => {
 
   it('exige os tres na criacao', () => {
     for (const over of [{ name: '' }, { email: 'x' }, { password: 'curta' }]) assert.equal(validateAdmin({ ...admin, ...over }).ok, false, JSON.stringify(over));
+  });
+
+  it('usuario: minusculo, sem espacos nas pontas, de 3 a 30 caracteres permitidos', () => {
+    assert.equal(validateAdmin({ ...admin, username: ' Ana.Adm ' }).values.username, 'ana.adm');
+    for (const username of [undefined, '', 'ab', 'com espaco', 'a@b.com', 'x'.repeat(31), 7]) {
+      assert.equal(validateAdmin({ ...admin, username }).ok, false, String(username));
+    }
+    assert.deepEqual(validateAdmin({ username: 'novo' }, { partial: true }).values, { username: 'novo' });
   });
 
   it('parcial: so o que veio', () => {

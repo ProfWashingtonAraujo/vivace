@@ -642,6 +642,7 @@ const conflict = (message, publicMessage) => Object.assign(new Error(message), {
 // Violacao de unicidade vira 409 com a mensagem certa; o resto segue como erro.
 const rethrowPatientError = error => {
   if (error?.code === '23505') {
+    if (error.constraint === 'admins_username_key') throw conflict('Username already registered', 'Usuário já cadastrado');
     throw /email/i.test(`${error.constraint ?? ''} ${error.detail ?? ''}`)
       ? conflict('Email already registered', 'E-mail já cadastrado')
       : conflict('Patient id already used', 'Identificador já usado');
@@ -796,7 +797,7 @@ const people = {
   },
   admin: {
     table: 'admins', role: 'admin', label: 'Administrator', of: adminOf, prefix: 'adm',
-    columns: { name: 'name', email: 'email', isSuper: 'is_super', avatar: 'avatar' }
+    columns: { name: 'name', username: 'username', email: 'email', isSuper: 'is_super', avatar: 'avatar' }
   }
 };
 
@@ -813,6 +814,20 @@ const callerIsSuper = async (client, session) => {
 const otherSuperAdmins = async (client, id) =>
   (await client.query('SELECT count(*)::int AS total FROM admins WHERE is_super AND id <> $1', [id])).rows[0].total;
 
+// O login procura o administrador primeiro. Um usuario igual ao que um profissional ou paciente
+// digita (nome, e-mail ou comeco do e-mail) deixaria essa pessoa sem conseguir entrar.
+const assertUsernameFree = async (client, username) => {
+  if (username === undefined) return;
+  const { rows } = await client.query(
+    `SELECT 1 FROM professionals WHERE app_normalize(name) = $1 OR starts_with(app_normalize(email), $1 || '@')
+      UNION ALL
+     SELECT 1 FROM patients WHERE app_normalize(name) = $1 OR starts_with(app_normalize(email), $1)
+      LIMIT 1`,
+    [username]
+  );
+  if (rows.length) throw conflict('Username shadows another login', 'Este usuário já é usado no login de um paciente ou profissional');
+};
+
 const readPerson = async (client, kind, id) => {
   const { rows } = await client.query(`SELECT * FROM ${people[kind].table} WHERE id = $1`, [id]);
   return rows[0] ? people[kind].of(rows[0]) : null;
@@ -826,6 +841,7 @@ const createPerson = (kind, session, { values, password, clientId }) =>
     const id = clientId ?? `${config.prefix}-${randomUUID()}`;
     const existing = await readPerson(client, kind, id);
     if (existing) return { [kind]: existing, created: false };
+    if (kind === 'admin') await assertUsernameFree(client, values.username);
     try {
       if (kind === 'professional') {
         await client.query(
@@ -835,8 +851,8 @@ const createPerson = (kind, session, { values, password, clientId }) =>
         );
       } else {
         await client.query(
-          'INSERT INTO admins (id, name, email, position, is_super, avatar) VALUES ($1, $2, $3, (SELECT coalesce(max(position) + 1, 0) FROM admins), $4, $5)',
-          [id, values.name, values.email, values.isSuper === true, values.avatar ?? '']
+          'INSERT INTO admins (id, name, email, position, is_super, avatar, username) VALUES ($1, $2, $3, (SELECT coalesce(max(position) + 1, 0) FROM admins), $4, $5, $6)',
+          [id, values.name, values.email, values.isSuper === true, values.avatar ?? '', values.username]
         );
       }
       await storePassword(client, id, config.role, password);
@@ -860,6 +876,8 @@ const updatePerson = (kind, session, { id, values, version }) =>
     if (kind === 'admin' && before.isSuper && values.isSuper === false && await otherSuperAdmins(client, id) === 0) {
       throw conflict('Last super administrator', 'Não é possível retirar o último superadministrador');
     }
+    // So quando o usuario muda: uma colisao que surgiu depois nao pode travar outras edicoes.
+    if (kind === 'admin' && values.username !== before.username) await assertUsernameFree(client, values.username);
     const assignments = [];
     const params = [id, version];
     for (const [field, column] of Object.entries(config.columns)) {

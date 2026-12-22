@@ -3,6 +3,7 @@ import { AdminUser, Patient, ProfessionalUser } from '../types';
 export const CURRENT_ADMIN: AdminUser = {
   id: 'adm-1',
   name: 'Administrador',
+  username: 'admin',
   email: 'admin@vivace.med.br',
   isSuper: true,
   password: 'vivace-demo'

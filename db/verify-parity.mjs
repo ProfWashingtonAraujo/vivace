@@ -107,7 +107,7 @@ const stripVersions = state => ({
     instructions: instructions.map(({ version: instructionVersion, ...instruction }) => instruction)
   })),
   professionals: state.professionals.map(({ version, ...professional }) => professional),
-  admins: state.admins.map(({ version, isSuper, avatar, ...admin }) => admin)
+  admins: state.admins.map(({ version, isSuper, avatar, username, ...admin }) => admin)
 });
 
 const main = async () => {
@@ -125,7 +125,7 @@ const main = async () => {
   const expected = {
     patients: (source.patients ?? []).map(patient => applyDefaults(stripPasswords(patient))),
     professionals: (source.professionals ?? []).map(({ password, ...rest }) => rest),
-    admins: (source.admins ?? []).map(({ password, ...rest }) => rest)
+    admins: (source.admins ?? []).map(({ password, username, ...rest }) => rest)
   };
 
   compare(expected, actual, 'estado');

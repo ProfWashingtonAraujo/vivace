@@ -90,6 +90,7 @@
           @if (adminAvatarError()) {<p role="alert" class="sm:col-span-2 -mt-2 text-xs font-bold text-[#BE123C]">{{ adminAvatarError() }}</p>}
           <label class="text-xs font-bold">Nome<input [formField]="adminForm.name" class="form-input" /></label>
           <label class="text-xs font-bold">E-mail<input type="email" [formField]="adminForm.email" class="form-input" /></label>
+          <label class="sm:col-span-2 text-xs font-bold">Usuário (para entrar)<input [formField]="adminForm.username" autocapitalize="none" autocomplete="off" class="form-input" placeholder="Ex.: washington" /></label>
           <label class="text-xs font-bold">Nova senha<input type="password" autocomplete="new-password" [formField]="adminForm.password" class="form-input" placeholder="Mínimo de 8 caracteres" /></label>
           <label class="text-xs font-bold">Confirmar senha<input type="password" autocomplete="new-password" [formField]="adminForm.passwordConfirmation" class="form-input" placeholder="Digite novamente" /></label>
           @if (vivace.isSuperAdmin()) {<label class="sm:col-span-2 flex items-center gap-2 text-xs font-bold"><input type="checkbox" [formField]="adminForm.isSuper" class="w-4 h-4" />Superadministrador (pode cadastrar e excluir administradores)</label>}
@@ -107,7 +108,7 @@
           @if (admin.avatar) {<img [src]="admin.avatar" [alt]="admin.name" class="w-12 h-12 rounded-xl object-cover shrink-0 bg-[#E6F0FA]" />} @else {<div aria-hidden="true" class="w-12 h-12 rounded-xl shrink-0 bg-[#E6F0FA] text-[#0B5CAB] grid place-items-center text-lg font-bold">{{ admin.name.charAt(0).toUpperCase() }}</div>}
           <div class="min-w-0 flex-1">
             <strong class="block">{{ admin.name }}@if (admin.isSuper) { <span class="ml-2 px-2 py-0.5 align-middle rounded-full bg-[#E6F0FA] text-[#0B5CAB] text-xs font-bold">Superadmin</span>}</strong>
-            <span class="block truncate text-sm text-[#52627A]">{{ admin.email }}</span>
+            <span class="block truncate text-sm text-[#52627A]">{{ admin.username }} · {{ admin.email }}</span>
           </div>
           <div class="flex gap-1">
             @if (vivace.isSuperAdmin() || admin.id === vivace.sessionUserId()) {<button type="button" (click)="editAdmin(admin)" [attr.aria-label]="'Editar ' + admin.name" class="px-3 py-2 text-sm font-bold text-[#0B5CAB] hover:bg-[#E6F0FA] rounded-lg">Editar</button>}

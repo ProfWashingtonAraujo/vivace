@@ -244,8 +244,11 @@ describe('falha fechada e hash de senha', () => {
     const byPrefix = await run(admin, 'SELECT * FROM app_lookup_account($1)', ['mariana']);
     assert.equal(byPrefix.rows[0].user_id, 'pat-1');
 
+    const byUsername = await run(admin, 'SELECT * FROM app_lookup_account($1)', ['admin']);
+    assert.equal(byUsername.rows[0].role, 'admin');
+
     const byEmail = await run(admin, 'SELECT * FROM app_lookup_account($1)', ['admin@vivace.med.br']);
-    assert.equal(byEmail.rows[0].role, 'admin');
+    assert.equal(byEmail.rows.length, 0);
 
     const unknown = await run(admin, 'SELECT * FROM app_lookup_account($1)', ['nao-existe']);
     assert.equal(unknown.rows.length, 0);

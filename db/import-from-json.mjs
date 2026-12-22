@@ -95,10 +95,12 @@ const insertCollections = async (client, state, warnings) => {
 
   for (const [index, admin] of (state.admins ?? []).entries()) {
     await client.query(
-      `INSERT INTO admins (id, name, email, position, is_super, avatar) VALUES ($1,$2,$3,$4,$5,$6)
+      `INSERT INTO admins (id, name, email, position, is_super, avatar, username) VALUES ($1,$2,$3,$4,$5,$6,$7)
        ON CONFLICT (id) DO UPDATE SET
-         name = EXCLUDED.name, email = EXCLUDED.email, position = EXCLUDED.position, is_super = EXCLUDED.is_super, avatar = EXCLUDED.avatar`,
-      [admin.id, admin.name, admin.email, index, admin.isSuper ?? index === 0, admin.avatar ?? '']
+         name = EXCLUDED.name, email = EXCLUDED.email, position = EXCLUDED.position, is_super = EXCLUDED.is_super, avatar = EXCLUDED.avatar,
+         username = EXCLUDED.username`,
+      [admin.id, admin.name, admin.email, index, admin.isSuper ?? index === 0, admin.avatar ?? '',
+        admin.username ?? (index === 0 ? 'admin' : `admin${index + 1}`)]
     );
     await storeCredentials(client, admin.id, 'admin', admin.password);
   }

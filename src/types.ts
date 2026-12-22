@@ -141,6 +141,8 @@ export interface AdminUser {
   version?: number;
   id: string;
   name: string;
+  /** Nome curto usado para entrar no painel de cadastros. */
+  username: string;
   email: string;
   /** Super administrador: o único que cria e apaga administradores. */
   isSuper?: boolean;

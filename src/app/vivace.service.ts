@@ -234,7 +234,7 @@ export class VivaceService {
     return this.save('DELETE', `/api/professionals/${encodeURIComponent(id)}`, { version: this.versionOf(this.professionals(), id, version) });
   }
 
-  addAdmin(admin: Pick<AdminUser, 'name' | 'email' | 'password' | 'isSuper' | 'avatar'>): Promise<boolean> {
+  addAdmin(admin: Pick<AdminUser, 'name' | 'username' | 'email' | 'password' | 'isSuper' | 'avatar'>): Promise<boolean> {
     return this.save('POST', '/api/admins', { body: { ...admin, clientId: this.newClientId('adm') } });
   }
 
@@ -246,7 +246,7 @@ export class VivaceService {
     return this.save('DELETE', `/api/admins/${encodeURIComponent(id)}`, { version: this.versionOf(this.admins(), id, version) });
   }
 
-  async updateAdmin(id: string, changes: Pick<AdminUser, 'name' | 'email' | 'password' | 'isSuper' | 'avatar'>, version?: number): Promise<boolean> {
+  async updateAdmin(id: string, changes: Pick<AdminUser, 'name' | 'username' | 'email' | 'password' | 'isSuper' | 'avatar'>, version?: number): Promise<boolean> {
     const { password, ...fields } = changes;
     const saved = await this.save('PATCH', `/api/admins/${encodeURIComponent(id)}`, {
       body: fields, version: this.versionOf(this.admins(), id, version)

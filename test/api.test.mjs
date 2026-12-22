@@ -143,7 +143,15 @@ describe('login', () => {
   it('autentica profissional, paciente e admin', async () => {
     assert.equal((await login('Rafaely Carvalho')).role, 'professional');
     assert.equal((await login('mariana')).role, 'patient');
-    assert.equal((await login('admin@vivace.med.br')).role, 'admin');
+    assert.equal((await login('admin')).role, 'admin');
+  });
+
+  it('admin entra so pelo usuario, sem diferenciar maiusculas nem espacos', async () => {
+    assert.equal((await login(' ADMIN ')).role, 'admin');
+    for (const username of ['admin@vivace.med.br', 'Administrador']) {
+      const result = await call('/api/auth/login', { method: 'POST', body: { username, password: 'vivace-demo' } });
+      assert.equal(result.status, 401, username);
+    }
   });
 
   it('senha errada nao entra', async () => {
@@ -154,7 +162,7 @@ describe('login', () => {
 
 describe('GET /api/state por papel', () => {
   it('admin ve tudo, inclusive os 4 pacientes e profissionais', async () => {
-    const state = (await call('/api/state', { token: (await login('admin@vivace.med.br')).token })).body;
+    const state = (await call('/api/state', { token: (await login('admin')).token })).body;
     assert.equal(state.patients.length, 4);
     assert.equal(state.professionals.length, 1);
     assert.equal(state.admins.length, 1);
@@ -179,7 +187,7 @@ describe('GET /api/state por papel', () => {
   });
 
   it('nenhum payload carrega senha', async () => {
-    for (const username of ['Rafaely Carvalho', 'mariana', 'admin@vivace.med.br']) {
+    for (const username of ['Rafaely Carvalho', 'mariana', 'admin']) {
       const raw = await fetch(`${base}/api/state`, {
         headers: { ...json, Authorization: `Bearer ${(await login(username)).token}` }
       }).then(response => response.text());
@@ -191,7 +199,7 @@ describe('GET /api/state por papel', () => {
 
 describe('PUT /api/state foi removido (fase 4)', () => {
   it('nenhum papel grava o estado inteiro: responde 405', async () => {
-    for (const username of ['Rafaely Carvalho', 'mariana', 'admin@vivace.med.br']) {
+    for (const username of ['Rafaely Carvalho', 'mariana', 'admin']) {
       const token = (await login(username)).token;
       const result = await call('/api/state', { method: 'PUT', token, body: { patients: [], professionals: [] } });
       assert.equal(result.status, 405, username);
@@ -199,7 +207,7 @@ describe('PUT /api/state foi removido (fase 4)', () => {
   });
 
   it('o GET continua e nada foi apagado', async () => {
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     assert.ok((await call('/api/state', { token: admin })).body.patients.length >= 4);
   });
 });
@@ -305,7 +313,7 @@ describe('mensagens, check-in e medicamento', () => {
     assert.equal(result.status, 201);
     assert.equal(result.body.patient.id, 'pat-1');
 
-    const adminToken = (await login('admin@vivace.med.br')).token;
+    const adminToken = (await login('admin')).token;
     const adminState = (await call('/api/state', { token: adminToken })).body;
     assert.ok(!adminState.patients.find(p => p.id === 'pat-3').checkIns.some(c => c.id === 'chk-intruso'));
   });
@@ -638,7 +646,7 @@ describe('origem e limite de requisicoes', () => {
       const b = await call('/api/auth/login', { method: 'POST', at, ip, body: { username: 'mariana', password: 'vivace-demo' } });
       for (let i = 0; i < 4; i += 1) await call('/api/state', { at, token: a.body.token, ip });
       for (let i = 0; i < 4; i += 1) await call('/api/state', { at, token: b.body.token, ip });
-      const outra = await call('/api/auth/login', { method: 'POST', at, ip, body: { username: 'admin@vivace.med.br', password: 'vivace-demo' } });
+      const outra = await call('/api/auth/login', { method: 'POST', at, ip, body: { username: 'admin', password: 'vivace-demo' } });
       assert.equal(outra.status, 429, 'o limite por IP nao segurou o mesmo endereco com sessoes diferentes');
     } finally {
       stopServer(pid);
@@ -744,7 +752,7 @@ describe('C1: o stream de eventos respeita a equipe do paciente', () => {
   it('profissional fora da equipe nao recebe a mensagem do paciente; o da equipe e o admin recebem', async () => {
     const teamMember = await open((await login('Rafaely Carvalho')).token);
     const outsider = await open((await login('Helena Duarte')).token);
-    const admin = await open((await login('admin@vivace.med.br')).token);
+    const admin = await open((await login('admin')).token);
 
     const sent = await postMessage((await login('mariana')).token, 'pat-1', 'ola equipe (c1)');
     assert.equal(sent.status, 201);
@@ -900,7 +908,7 @@ describe('I4: a API funciona sem a credencial de dono do banco', () => {
       MIGRATION_DATABASE_URL: 'postgres://ninguem:x@127.0.0.1:1/x'
     });
     try {
-      for (const username of ['admin@vivace.med.br', 'Rafaely Carvalho', 'mariana']) {
+      for (const username of ['admin', 'Rafaely Carvalho', 'mariana']) {
         const result = await call('/api/auth/login', { method: 'POST', at, ip: '10.9.9.1', body: { username, password: 'vivace-demo' } });
         assert.equal(result.status, 200, `${username}: ${JSON.stringify(result.body)}`);
       }
@@ -910,10 +918,10 @@ describe('I4: a API funciona sem a credencial de dono do banco', () => {
   });
 
   it('app_bootstrap_admin, chamado pelo papel da aplicacao, nao altera um admin existente', async () => {
-    const before = (await pool.query("SELECT app_lookup_account('admin@vivace.med.br') AS found")).rows.length;
+    const before = (await pool.query("SELECT app_lookup_account('admin') AS found")).rows.length;
     const result = await pool.query("SELECT app_bootstrap_admin('adm-intruso', 'Intruso', 'intruso@x.com', 'scrypt$a$b') AS created");
     assert.equal(result.rows[0].created, false);
-    const admin = await login('admin@vivace.med.br');
+    const admin = await login('admin');
     assert.equal(admin.role, 'admin');
     assert.ok(before >= 1);
   });
@@ -935,6 +943,7 @@ describe('I4: a API funciona sem a credencial de dono do banco', () => {
       const second = await pool.query("SELECT app_bootstrap_admin('adm-2', 'Outro', 'outro@x.com', 'scrypt$s2$h2') AS created");
       assert.equal(first.rows[0].created, true);
       assert.equal(second.rows[0].created, false);
+      assert.equal((await pool.query("SELECT role FROM app_lookup_account('admin')")).rows[0]?.role, 'admin');
     } finally {
       await owner.end();
       // O restante da suite espera o admin de demonstracao com a senha padrao.
@@ -960,7 +969,7 @@ const patientOf = (state, id) => state.patients.find(patient => patient.id === i
 
 const ensureOutsider = async () => {
   // Helena nao esta na equipe de ninguem: so enxerga o paciente sem equipe, se houver.
-  const admin = (await login('admin@vivace.med.br')).token;
+  const admin = (await login('admin')).token;
   const full = await staffState(admin);
   const existing = full.professionals.find(professional => professional.email === 'helena@vivace.med.br');
   if (existing) return existing.id;
@@ -1472,7 +1481,7 @@ describe('Fase 2 / area 3b: criar paciente', () => {
 
     assert.ok((await visibleIds(staff)).includes(patient.id), 'o criador nao ve o paciente que criou');
     assert.ok(!(await visibleIds((await login('Helena Duarte')).token)).includes(patient.id), 'um profissional fora da equipe o ve');
-    assert.ok((await visibleIds((await login('admin@vivace.med.br')).token)).includes(patient.id));
+    assert.ok((await visibleIds((await login('admin')).token)).includes(patient.id));
   });
 
   it('a senha informada abre o login do paciente novo', async () => {
@@ -1511,7 +1520,7 @@ describe('Fase 2 / area 3b: criar paciente', () => {
 
   it('o paciente nao cria (403); o admin cria sem equipe e so ele ve; com professionalIds a equipe passa a ver', async () => {
     assert.equal((await postPatient((await login('mariana')).token, newPatient())).status, 403);
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     const orphan = (await postPatient(admin, newPatient({ name: 'Sem equipe 3b' }))).body.patient;
     assert.ok((await visibleIds(admin)).includes(orphan.id));
     assert.ok(!(await visibleIds((await login('Rafaely Carvalho')).token)).includes(orphan.id), 'a equipe ve um paciente sem equipe');
@@ -1602,7 +1611,7 @@ describe('Fase 2 / area 3b: senha e equipe do paciente', () => {
   });
 
   it('so o admin define a equipe: troca, esvazia, recusa profissional que nao existe', async () => {
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     const staff = (await login('Rafaely Carvalho')).token;
     const helena = await ensureOutsider();
     const { patient } = (await postPatient(admin, { ...newPatient({ name: 'Equipe 3b' }), professionalIds: ['prof-1'] })).body;
@@ -1639,12 +1648,12 @@ const newPro = (over = {}) => ({
   role: 'Cirurgia Plastica', crmCoren: 'CRM-SP 999.001', specialty: 'Plastica', ...over
 });
 const newAdmin = (over = {}) => ({
-  name: 'Admin Teste 45', email: `adm45-${Math.random().toString(36).slice(2, 9)}@vivace.med.br`, password: 'senha-adm-45-ok', ...over
+  name: 'Admin Teste 45', username: `adm45-${Math.random().toString(36).slice(2, 9)}`, email: `adm45-${Math.random().toString(36).slice(2, 9)}@vivace.med.br`, password: 'senha-adm-45-ok', ...over
 });
 
 describe('Fase 2 / area 4: profissionais', () => {
   it('o admin cadastra; id e versao vem do servidor, a senha abre o login, e so o admin cadastra', async () => {
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     const body = newPro();
     const created = await api('POST', '/api/professionals', admin, { ...body, id: 'prof-forjado', version: 9 });
     assert.equal(created.status, 201, JSON.stringify(created.body));
@@ -1663,7 +1672,7 @@ describe('Fase 2 / area 4: profissionais', () => {
   });
 
   it('clientId nao duplica, e-mail repetido responde 409 e dados invalidos respondem 400', async () => {
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     const body = { ...newPro(), clientId: 'prof-cliente-45' };
     const first = await api('POST', '/api/professionals', admin, body);
     const second = await api('POST', '/api/professionals', admin, body);
@@ -1678,7 +1687,7 @@ describe('Fase 2 / area 4: profissionais', () => {
   });
 
   it('editar com If-Match: 428 sem ele, 409 com a versao velha (e a atual no corpo), 200 e versao igual sem mudanca', async () => {
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     const { professional } = (await api('POST', '/api/professionals', admin, newPro())).body;
     assert.equal((await api('PATCH', `/api/professionals/${professional.id}`, admin, { specialty: 'x' })).status, 428);
     const patched = await api('PATCH', `/api/professionals/${professional.id}`, admin, { specialty: 'Cirurgia', id: 'x', version: 50 }, 1);
@@ -1695,7 +1704,7 @@ describe('Fase 2 / area 4: profissionais', () => {
   });
 
   it('apagar: exige If-Match, avisa quais pacientes ficaram sem equipe, a equipe some e as sessoes dele acabam', async () => {
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     const body = newPro();
     const { professional } = (await api('POST', '/api/professionals', admin, body)).body;
     const { patient } = (await api('POST', '/api/patients', admin, { ...newPatient({ name: 'Do profissional 45' }), professionalIds: [professional.id] })).body;
@@ -1714,7 +1723,7 @@ describe('Fase 2 / area 4: profissionais', () => {
   });
 
   it('a senha: o admin troca, a nova entra e a antiga nao; senha curta 400; outro papel 403', async () => {
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     const body = newPro({ password: 'senha-antiga-45' });
     const { professional } = (await api('POST', '/api/professionals', admin, body)).body;
     assert.equal((await api('PUT', `/api/professionals/${professional.id}/password`, admin, { password: 'senha-nova-45-ok' })).status, 200);
@@ -1727,14 +1736,14 @@ describe('Fase 2 / area 4: profissionais', () => {
 
 describe('Fase 2 / area 4: administradores', () => {
   it('cria, edita com If-Match e apaga; so o admin; e nunca apaga o ultimo', async () => {
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     const body = newAdmin();
     const created = await api('POST', '/api/admins', admin, { ...body, id: 'adm-forjado', version: 9 });
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const second = created.body.admin;
     assert.notEqual(second.id, 'adm-forjado');
     assert.equal(second.version, 1);
-    assert.equal((await loginAs(body.email, body.password, '10.9.4.5')).body.role, 'admin');
+    assert.equal((await loginAs(body.username, body.password, '10.9.4.5')).body.role, 'admin');
 
     assert.equal((await api('POST', '/api/admins', (await login('Rafaely Carvalho')).token, newAdmin())).status, 403);
     assert.equal((await api('PATCH', `/api/admins/${second.id}`, admin, { name: 'x' })).status, 428);
@@ -1746,7 +1755,7 @@ describe('Fase 2 / area 4: administradores', () => {
     assert.equal((await api('POST', '/api/admins', admin, newAdmin({ password: 'curta' }))).status, 400);
 
     assert.equal((await api('DELETE', `/api/admins/${second.id}`, admin, undefined, 2)).status, 200);
-    assert.equal((await loginAs(body.email, body.password, '10.9.4.6')).status, 401);
+    assert.equal((await loginAs(body.username, body.password, '10.9.4.6')).status, 401);
 
     // Sobrou um so: apagar este deixaria o sistema sem ninguem para administrar.
     const [only] = (await staffState(admin)).admins;
@@ -1755,25 +1764,52 @@ describe('Fase 2 / area 4: administradores', () => {
     assert.equal((await staffState(admin)).admins.length, 1);
   });
 
+  it('o usuario do administrador e obrigatorio, unico e nao se perde ao editar o nome', async () => {
+    const admin = (await login('admin')).token;
+    const body = newAdmin();
+    const { username, ...semUsuario } = newAdmin();
+    assert.equal((await api('POST', '/api/admins', admin, semUsuario)).status, 400);
+    const { admin: created } = (await api('POST', '/api/admins', admin, body)).body;
+    assert.equal(created.username, body.username);
+    const repeated = await api('POST', '/api/admins', admin, newAdmin({ username: body.username.toUpperCase() }));
+    assert.equal(repeated.status, 409);
+    assert.equal(repeated.body.error, 'Usuário já cadastrado');
+    const patched = await api('PATCH', `/api/admins/${created.id}`, admin, { name: 'Outro nome' }, created.version);
+    assert.equal(patched.body.admin.username, body.username);
+    assert.equal((await api('DELETE', `/api/admins/${created.id}`, admin, undefined, patched.body.admin.version)).status, 200);
+  });
+
+  it('o usuario nao pode tomar o login de um profissional ou paciente', async () => {
+    const admin = (await login('admin')).token;
+    const { admin: created } = (await api('POST', '/api/admins', admin, newAdmin())).body;
+    for (const username of ['mariana', 'MARI', 'mariana.souza', 'rafaely.carvalho']) {
+      const refused = await api('POST', '/api/admins', admin, newAdmin({ username }));
+      assert.equal(refused.status, 409, `${username}: ${JSON.stringify(refused.body)}`);
+      assert.equal(refused.body.error, 'Este usuário já é usado no login de um paciente ou profissional');
+      assert.equal((await api('PATCH', `/api/admins/${created.id}`, admin, { username }, created.version)).status, 409, username);
+    }
+    assert.equal((await api('DELETE', `/api/admins/${created.id}`, admin, undefined, created.version)).status, 200);
+  });
+
   it('a senha de um administrador troca por chamada propria', async () => {
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     const body = newAdmin({ password: 'senha-antiga-adm' });
     const { admin: created } = (await api('POST', '/api/admins', admin, body)).body;
     assert.equal((await api('PUT', `/api/admins/${created.id}/password`, admin, { password: 'senha-nova-adm-ok' })).status, 200);
-    assert.equal((await loginAs(body.email, 'senha-nova-adm-ok', '10.9.4.7')).status, 200);
+    assert.equal((await loginAs(body.username, 'senha-nova-adm-ok', '10.9.4.7')).status, 200);
     assert.equal((await api('DELETE', `/api/admins/${created.id}`, admin, undefined, 1)).status, 200);
   });
 });
 
 describe('Super administrador', () => {
   it('so o super cria, apaga e promove administradores; o admin comum edita so a propria conta', async () => {
-    const root = (await login('admin@vivace.med.br')).token;
+    const root = (await login('admin')).token;
     assert.equal((await staffState(root)).admins.find(item => item.id === 'adm-1').isSuper, true);
 
     const body = newAdmin();
     const { admin: common } = (await api('POST', '/api/admins', root, body)).body;
     assert.equal(common.isSuper, false, 'quem nasce sem pedir nao e super');
-    const commonToken = (await loginAs(body.email, body.password, '10.9.5.1')).body.token;
+    const commonToken = (await loginAs(body.username, body.password, '10.9.5.1')).body.token;
 
     assert.equal((await api('POST', '/api/admins', commonToken, newAdmin())).status, 403);
     assert.equal((await api('DELETE', `/api/admins/${common.id}`, commonToken, undefined, common.version)).status, 403);
@@ -1792,11 +1828,11 @@ describe('Super administrador', () => {
   });
 
   it('a foto do administrador: comeca vazia, o proprio admin troca e remove, e foto invalida 400', async () => {
-    const root = (await login('admin@vivace.med.br')).token;
+    const root = (await login('admin')).token;
     const body = newAdmin();
     const { admin: created } = (await api('POST', '/api/admins', root, body)).body;
     assert.equal(created.avatar, '');
-    const token = (await loginAs(body.email, body.password, '10.9.5.2')).body.token;
+    const token = (await loginAs(body.username, body.password, '10.9.5.2')).body.token;
     const photo = 'https://exemplo.com/foto.png';
     const set = await api('PATCH', `/api/admins/${created.id}`, token, { avatar: photo }, created.version);
     assert.equal(set.status, 200, JSON.stringify(set.body));
@@ -1808,7 +1844,7 @@ describe('Super administrador', () => {
   });
 
   it('nunca fica sem super admin: nao apaga nem rebaixa o ultimo', async () => {
-    const root = (await login('admin@vivace.med.br')).token;
+    const root = (await login('admin')).token;
     const { admins } = await staffState(root);
     const supers = admins.filter(item => item.isSuper);
     assert.equal(supers.length, 1);
@@ -1911,7 +1947,7 @@ describe('Dose tomada: so o paciente marca, e so vale no dia', () => {
     const slot = await firstSlot(patientToken);
     const staff = (await login('Rafaely Carvalho')).token;
     assert.equal((await call('/api/medication-taken', { method: 'POST', token: staff, body: { patientId: 'pat-1', ...slot } })).status, 403);
-    const admin = (await login('admin@vivace.med.br')).token;
+    const admin = (await login('admin')).token;
     assert.equal((await call('/api/medication-taken', { method: 'POST', token: admin, body: { patientId: 'pat-1', ...slot } })).status, 403);
   });
 
