@@ -1,3 +1,12 @@
+<nav class="flex gap-2 mb-6" aria-label="Áreas do painel">
+  @for (item of [['cadastros', 'Cadastros'], ['relatorio', 'Relatório']]; track item[0]) {
+    <button type="button" (click)="view.set($any(item[0]))" [attr.aria-current]="view() === item[0] ? 'page' : null" class="px-4 py-2 rounded-xl text-sm font-bold border border-[#D9E2EC]" [class]="view() === item[0] ? 'bg-[#0B5CAB] text-white' : 'bg-white text-[#52627A]'">{{ item[1] }}</button>
+  }
+</nav>
+
+@if (view() === 'relatorio') {
+  <vivace-access-report />
+} @else {
 <section class="space-y-6">
   <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
@@ -119,3 +128,4 @@
     </ul>
   </section>
 </section>
+}

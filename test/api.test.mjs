@@ -2172,3 +2172,51 @@ describe('acesso do paciente com prazo', () => {
     assert.equal((await postPatient(staff, newPatient({ accessDays: 400 }))).status, 400);
   });
 });
+
+describe('relatorio de acessos dos pacientes', () => {
+  const report = async (token, days) => call(`/api/reports/patient-access${days ? `?days=${days}` : ''}`, { token });
+  const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+
+  it('conta so as entradas com sucesso, e so o admin ve', async () => {
+    const admin = (await login('admin')).token;
+    const staff = (await login('Rafaely Carvalho')).token;
+    const before = (await report(admin)).body.totals;
+    const body = newPatient({ accessDays: 2 });
+    const { id } = (await postPatient(staff, body)).body.patient;
+    let row = (await report(admin)).body.patients.find(item => item.id === id);
+    assert.deepEqual([row.registeredOn, row.accessCount, row.lastAccess], [today(), 0, '']);
+
+    await loginAs(body.email, 'senha-errada', '10.9.8.1');
+    await loginAs(body.email, body.password, '10.9.8.2');
+    const entered = await loginAs(body.email, body.password, '10.9.8.3');
+    const after = (await report(admin, '7')).body;
+    row = after.patients.find(item => item.id === id);
+    assert.equal(row.accessCount, 2);
+    assert.ok(!Number.isNaN(Date.parse(row.lastAccess)));
+    assert.deepEqual(Object.keys(row).sort(), ['accessCount', 'accessUntil', 'id', 'lastAccess', 'name', 'registeredOn'], 'sem dado clinico');
+    assert.equal(after.totals.registered, before.registered + 1);
+    assert.equal(after.totals.active, before.active + 1);
+    assert.equal(after.totals.endingSoon, before.endingSoon + 1);
+
+    await call(`/api/patients/${id}/access`, { method: 'PUT', token: staff, body: { ended: true } });
+    await loginAs(body.email, body.password, '10.9.8.4');
+    const ended = (await report(admin)).body;
+    assert.equal(ended.totals.ended, before.ended + 1);
+    assert.equal(ended.patients.find(item => item.id === id).accessCount, 2, 'recusado nao conta');
+
+    assert.equal((await report(staff)).status, 403);
+    assert.equal((await report(undefined)).status, 401);
+    assert.equal((await report(admin, '15')).status, 400);
+    assert.ok(entered.body.token);
+  });
+
+  it('traz a serie por dia no periodo e por mes em tudo', async () => {
+    const admin = (await login('admin')).token;
+    const week = (await report(admin, '7')).body;
+    assert.equal(week.series.length, 7);
+    assert.equal(week.series.at(-1).key, today());
+    assert.equal(week.series.reduce((sum, point) => sum + point.count, 0), week.patients.reduce((sum, row) => sum + row.accessCount, 0));
+    const all = (await report(admin, 'all')).body;
+    assert.equal(all.series.at(-1).key, today().slice(0, 7));
+  });
+});

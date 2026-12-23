@@ -527,3 +527,14 @@ describe('prazo de acesso', () => {
     await assert.rejects(run(patient('pat-1'), "UPDATE patients SET access_until = '2099-01-01' WHERE id = 'pat-1'"), /permission|policy|nao pode|não pode/i);
   });
 });
+
+describe('registro de acessos', () => {
+  it('so o admin le; ninguem escreve direto', async () => {
+    await run(admin, "SELECT app_record_patient_login('pat-1')");
+    assert.ok((await count(admin, 'SELECT count(*)::int AS total FROM patient_logins')) >= 1);
+    for (const session of [patient('pat-1'), professional('prof-1')]) {
+      assert.equal(await count(session, 'SELECT count(*)::int AS total FROM patient_logins'), 0);
+      await assert.rejects(run(session, "INSERT INTO patient_logins (patient_id) VALUES ('pat-1')"), /permission|policy/i);
+    }
+  });
+});

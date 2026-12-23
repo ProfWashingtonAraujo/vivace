@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
 import { createSseParser } from './sse-parser';
+import type { AccessReport } from './report-csv';
 import { AdminUser, AlertSeverity, ChatMessage, DailyCheckIn, MedicationItem, Patient, PostOpInstruction, ProfessionalUser, UserRole, WoundPhoto } from '../types';
 
 const STORAGE_KEY = 'vivace_patients_v2';
@@ -431,6 +432,11 @@ export class VivaceService {
     return this.save('PUT', `/api/patients/${encodeURIComponent(patientId)}/access`, {
       body: days === 'end' ? { ended: true } : { days }
     });
+  }
+
+  async accessReport(days: string): Promise<AccessReport | null> {
+    const result = await this.call<AccessReport>('GET', `/api/reports/patient-access?days=${encodeURIComponent(days)}`);
+    return result.ok ? result.data : null;
   }
 
   private avatarFor(name: string): string {

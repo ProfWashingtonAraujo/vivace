@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, computed, signal, WritableS
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { AdminUser, ProfessionalUser } from '../types';
 import { VivaceService } from './vivace.service';
+import { AccessReportComponent } from './access-report.component';
 
 interface AdminFormModel {
   name: string;
@@ -25,11 +26,12 @@ interface ProfessionalFormModel {
 @Component({
   selector: 'vivace-admin-dashboard',
   standalone: true,
-  imports: [FormField],
+  imports: [AccessReportComponent, FormField],
   templateUrl: './admin-dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminDashboardComponent {
+  readonly view = signal<'cadastros' | 'relatorio'>('cadastros');
   readonly vivace = inject(VivaceService);
   readonly feedbackMessage = signal('');
   readonly feedbackError = signal(false);

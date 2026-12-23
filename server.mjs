@@ -413,6 +413,10 @@ const handleRequest = async (request, response) => {
         json(request, response, 403, { error: ACCESS_ENDED_MESSAGE, code: 'access_ended' });
         return;
       }
+      // Uma falha ao registrar o acesso nao pode impedir o paciente de entrar.
+      if (account.role === 'patient') {
+        await store.recordPatientLogin(account.userId).catch(error => console.error('Falha ao registrar o acesso:', error));
+      }
       // Senha antiga em texto plano vira scrypt no primeiro login valido.
       if (!hashed) await store.rehashAccount(account, password);
       const token = await createSession({ role: account.role, userId: account.userId, name: account.name });
@@ -774,6 +778,27 @@ const handleRequest = async (request, response) => {
 
   // Status do paciente (fase 2, área 5): só a equipe com acesso, sem versão (a equipe e o
   // recálculo do check-in o escrevem, e vale o último).
+  if (pathname === '/api/reports/patient-access' && request.method === 'GET') {
+    const session = await authorize(request, response);
+    if (!session) return;
+    if (session.role !== 'admin') {
+      forbidden(request, response);
+      return;
+    }
+    const period = new URL(request.url, 'http://local').searchParams.get('days') ?? '30';
+    if (!['7', '30', 'all'].includes(period)) {
+      json(request, response, 400, { error: 'Período inválido' });
+      return;
+    }
+    try {
+      json(request, response, 200, await store.patientAccessReport(session, { days: period === 'all' ? null : Number(period) }));
+    } catch (error) {
+      console.error('Report API error:', error);
+      json(request, response, failureStatus(error), { error: failureMessage(error, 'Não foi possível gerar o relatório') });
+    }
+    return;
+  }
+
   const statusRoute = /^\/api\/patients\/([^/]+)\/status$/.exec(pathname);
   if (statusRoute && request.method === 'PUT') {
     const session = await authorize(request, response);

@@ -2,7 +2,7 @@ import { createHash, randomUUID, scrypt as scryptCallback } from 'node:crypto';
 import { adminOf, professionalOf, readAggregate, readMedications, readPatient } from './aggregate.mjs';
 import { asAdmin, createPool, withSession } from './session.mjs';
 import { brDateTime, brToday } from '../lib/br-time.mjs';
-import { accessUntil, dayBefore } from '../lib/access.mjs';
+import { accessEnded, accessSeries, accessUntil, dayAfter, dayBefore } from '../lib/access.mjs';
 import { reviewTimelineTitle } from '../lib/staff-actions.mjs';
 import { defaultAvatar, postOpDay } from '../lib/patient.mjs';
 
@@ -773,6 +773,48 @@ export const setPatientAccess = (session, { patientId, days, ended }) =>
     const updated = await client.query('UPDATE patients SET access_until = $2 WHERE id = $1 RETURNING id', [patientId, until]);
     if (!updated.rows[0]) throw notFound();
     return { id: patientId, accessUntil: until };
+  });
+
+// Entrada com senha de um paciente, para o relatorio do admin.
+export const recordPatientLogin = patientId => pool.query('SELECT app_record_patient_login($1)', [patientId]);
+
+// Relatorio de acessos: so o admin, e so dados de uso (nada clinico). days limita a contagem
+// (null = tudo); o ultimo acesso e os totais consideram o historico inteiro.
+export const patientAccessReport = (session, { days }) =>
+  withSession(pool, session, async client => {
+    adminOrThrow(session);
+    const today = brToday();
+    const since = days === null ? '' : dayAfter(today, 1 - days);
+    const { rows } = await client.query(
+      `SELECT p.id, p.name, p.registered_on, p.access_until, max(l.logged_at) AS last_access,
+              count(l.id) FILTER (WHERE $1 = '' OR to_char(l.logged_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') >= $1)::int AS access_count
+         FROM patients p LEFT JOIN patient_logins l ON l.patient_id = p.id
+        GROUP BY p.id
+        ORDER BY max(l.logged_at) DESC NULLS LAST, p.name`,
+      [since]
+    );
+    const counts = await client.query(
+      `SELECT to_char(logged_at AT TIME ZONE 'America/Sao_Paulo', $2) AS key, count(*)::int AS count
+         FROM patient_logins
+        WHERE $1 = '' OR to_char(logged_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') >= $1
+        GROUP BY 1`,
+      [since, days === null ? 'YYYY-MM' : 'YYYY-MM-DD']
+    );
+    const soon = dayAfter(today, 2);
+    const ended = rows.filter(row => accessEnded(row.access_until, today)).length;
+    return {
+      series: accessSeries(counts.rows, { days, today }),
+      totals: {
+        registered: rows.length,
+        active: rows.length - ended,
+        ended,
+        endingSoon: rows.filter(row => row.access_until && !accessEnded(row.access_until, today) && row.access_until <= soon).length
+      },
+      patients: rows.map(row => ({
+        id: row.id, name: row.name, registeredOn: row.registered_on, accessUntil: row.access_until,
+        lastAccess: row.last_access ? row.last_access.toISOString() : '', accessCount: row.access_count
+      }))
+    };
   });
 
 // So o admin define a equipe. A lista substitui a atual; o primeiro e o cirurgiao e os demais
