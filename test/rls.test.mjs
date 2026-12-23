@@ -521,3 +521,9 @@ describe('I9: visibilidade fail-closed', () => {
     await cleanup();
   });
 });
+
+describe('prazo de acesso', () => {
+  it('o paciente nao muda o proprio prazo nem direto no banco', async () => {
+    await assert.rejects(run(patient('pat-1'), "UPDATE patients SET access_until = '2099-01-01' WHERE id = 'pat-1'"), /permission|policy|nao pode|não pode/i);
+  });
+});

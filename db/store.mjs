@@ -2,6 +2,7 @@ import { createHash, randomUUID, scrypt as scryptCallback } from 'node:crypto';
 import { adminOf, professionalOf, readAggregate, readMedications, readPatient } from './aggregate.mjs';
 import { asAdmin, createPool, withSession } from './session.mjs';
 import { brDateTime, brToday } from '../lib/br-time.mjs';
+import { accessUntil, dayBefore } from '../lib/access.mjs';
 import { reviewTimelineTitle } from '../lib/staff-actions.mjs';
 import { defaultAvatar, postOpDay } from '../lib/patient.mjs';
 
@@ -135,11 +136,13 @@ export const findSession = async token => {
     // A expiração é absoluta e quem decide é o relógio do banco. Traz só as três
     // colunas que o servidor usa: ler expires_at devolve timestamptz e não há ganho
     // em pagá-lo no Node.
-    'SELECT role, user_id, name FROM sessions WHERE token_hash = $1 AND expires_at > now()',
+    `SELECT role, user_id, name,
+            CASE WHEN role = 'patient' THEN app_patient_access_ended(user_id) ELSE false END AS access_ended
+       FROM sessions WHERE token_hash = $1 AND expires_at > now()`,
     [tokenHash(token)]
   );
   const row = rows[0];
-  return row ? { role: row.role, userId: row.user_id, name: row.name } : null;
+  return row ? { role: row.role, userId: row.user_id, name: row.name, accessEnded: row.access_ended } : null;
 };
 
 // O TTL é absoluto: expires_at é gravado uma vez, no login. O TTL deslizante do
@@ -655,7 +658,11 @@ const staffOrThrow = session => {
   if (session.role === 'patient') throw denied();
 };
 
-export const createPatient = (session, { values, password, clientId, professionalIds = [] }) =>
+// Consultado no login, depois de a senha conferir.
+export const patientAccessEnded = async patientId =>
+  (await pool.query('SELECT app_patient_access_ended($1) AS ended', [patientId])).rows[0].ended;
+
+export const createPatient = (session, { values, password, clientId, professionalIds = [], accessDays = null }) =>
   withSession(pool, session, async client => {
     staffOrThrow(session);
     const id = clientId ?? `pat-${randomUUID()}`;
@@ -676,6 +683,10 @@ export const createPatient = (session, { values, password, clientId, professiona
           values.cpf, values.procedure, values.surgeryDate, values.dischargeDate, values.hospital, postOpDay(values.surgeryDate)]
       );
       await storePassword(client, id, 'patient', password);
+      // Depois do INSERT: o profissional ja esta na equipe e alcanca a linha.
+      if (accessDays !== null) {
+        await client.query('UPDATE patients SET access_until = $2 WHERE id = $1', [id, accessUntil(accessDays, brToday())]);
+      }
       // Profissional: o gatilho app_join_team_on_create ja o colocou na equipe. Admin: a equipe
       // que ele informou, em ordem (o primeiro e o cirurgiao); sem lista, o paciente fica sem equipe.
       for (const [index, professionalId] of professionalIds.entries()) {
@@ -752,6 +763,16 @@ export const setPatientPassword = (session, { patientId, password }) =>
     // Quem estava logado com a senha antiga sai: trocar a senha encerra as sessoes do paciente.
     await client.query("DELETE FROM sessions WHERE role = 'patient' AND user_id = $1", [patientId]);
     return { id: patientId };
+  });
+
+// Renovar (conta de hoje), tirar o prazo (days null) ou encerrar agora (ultimo dia = ontem).
+export const setPatientAccess = (session, { patientId, days, ended }) =>
+  withSession(pool, session, async client => {
+    staffOrThrow(session);
+    const until = ended ? dayBefore(brToday()) : accessUntil(days, brToday());
+    const updated = await client.query('UPDATE patients SET access_until = $2 WHERE id = $1 RETURNING id', [patientId, until]);
+    if (!updated.rows[0]) throw notFound();
+    return { id: patientId, accessUntil: until };
   });
 
 // So o admin define a equipe. A lista substitui a atual; o primeiro e o cirurgiao e os demais

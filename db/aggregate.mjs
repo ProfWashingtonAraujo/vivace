@@ -68,6 +68,7 @@ const buildPatient = (row, { timeline, photos, medications, times, doses, checkI
   procedure: row.procedure,
   surgeryDate: row.surgery_date,
   dischargeDate: row.discharge_date,
+  ...(row.access_until ? { accessUntil: row.access_until } : {}),
   hospital: row.hospital,
   surgeon,
   anesthesiaType: row.anesthesia_type,

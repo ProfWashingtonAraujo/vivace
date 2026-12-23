@@ -42,6 +42,9 @@
         <input type="checkbox" [formField]="loginForm.rememberMe" class="accent-[#0B5CAB]" />
         Lembrar neste dispositivo
       </label>
+      @if (!loginError() && vivace.endedMessage()) {
+        <p role="alert" class="rounded-2xl border border-[#F5C6BC] bg-[#FFF1ED] px-4 py-3 text-sm font-medium text-[#C2412D]">{{ vivace.endedMessage() }}</p>
+      }
       @if (loginError()) {
         <p role="alert" class="rounded-2xl border border-[#F5C6BC] bg-[#FFF1ED] px-4 py-3 text-sm font-medium text-[#C2412D]">{{ loginError() }}</p>
       }

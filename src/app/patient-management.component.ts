@@ -40,6 +40,9 @@ export class PatientManagementComponent {
       ? list.filter(item => [item.name, item.procedure, item.hospital, item.cpf, item.email, item.phone].some(value => (value ?? '').toLowerCase().includes(query)))
       : list;
   });
+  // Prazo de acesso escolhido no cadastro: '' (sem prazo), '3', '5', '10' ou 'outro'.
+  readonly accessChoice = signal('');
+  readonly accessOtherDays = signal(15);
   readonly patientAvatar = signal('');
   readonly processingAvatar = signal(false);
   readonly avatarError = signal('');
@@ -60,12 +63,14 @@ export class PatientManagementComponent {
   savePatient(event: Event): void {
     event.preventDefault();
     if (!this.validatePassword()) return;
+    const accessDays = this.editingPatientId() ? null : this.daysFrom(this.accessChoice(), this.accessOtherDays());
+    if (accessDays === undefined) return;
     void submit(this.patientForm, async () => {
       const editingId = this.editingPatientId();
       const { passwordConfirmation: _, ...patient } = this.patientModel();
       const saved = editingId
         ? await this.vivace.updatePatientRegistration(editingId, patient, this.patientAvatar(), this.editingPatientVersion)
-        : await this.vivace.addPatient(patient, this.patientAvatar());
+        : await this.vivace.addPatient(patient, this.patientAvatar(), accessDays);
       if (!saved) return; // o aviso do motivo vem do serviço; o formulário fica aberto
       this.cancelPatientEdit();
       this.showFeedback(editingId ? 'Paciente atualizado com sucesso.' : 'Paciente cadastrado com sucesso.');
@@ -75,6 +80,45 @@ export class PatientManagementComponent {
   startNewPatient(): void {
     this.cancelPatientEdit();
     this.formOpen.set(true);
+  }
+
+  accessLabel(until: string): string {
+    const [year, month, day] = until.split('-');
+    return this.accessEnded(until) ? 'Acesso encerrado' : `Acesso até ${day}/${month}/${year}`;
+  }
+
+  accessEnded(until: string): boolean {
+    return until < new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  }
+
+  async renewAccess(patient: Patient, select: HTMLSelectElement): Promise<void> {
+    const choice = select.value;
+    select.value = 'renovar';
+    let other = 0;
+    if (choice === 'outro') {
+      const answer = window.prompt(`Liberar o acesso de ${patient.name} por quantos dias, contando hoje?`);
+      if (answer === null) return;
+      other = Number(answer);
+    }
+    const days = this.daysFrom(choice, other);
+    if (days === undefined) return;
+    if (await this.vivace.setPatientAccess(patient.id, days)) {
+      this.showFeedback(days === null ? 'Acesso liberado sem prazo.' : `Acesso liberado por ${days} ${days === 1 ? 'dia' : 'dias'}, contando hoje.`);
+    }
+  }
+
+  async endAccess(patient: Patient): Promise<void> {
+    if (!window.confirm(`Encerrar agora o acesso de ${patient.name}? O cadastro e o histórico são mantidos.`)) return;
+    if (await this.vivace.setPatientAccess(patient.id, 'end')) this.showFeedback('Acesso encerrado.');
+  }
+
+  // null é sem prazo; undefined é quantidade inválida (já avisada).
+  private daysFrom(choice: string, other: number): number | null | undefined {
+    if (choice === '') return null;
+    const days = choice === 'outro' ? other : Number(choice);
+    if (Number.isInteger(days) && days >= 1 && days <= 365) return days;
+    this.showFeedback('Informe uma quantidade de dias entre 1 e 365.', true);
+    return undefined;
   }
 
   statusLabel(status: AlertSeverity): string {
@@ -111,6 +155,8 @@ export class PatientManagementComponent {
     this.formOpen.set(false);
     this.editingPatientId.set(null);
     this.patientModel.set(this.emptyPatient());
+    this.accessChoice.set('');
+    this.accessOtherDays.set(15);
     this.patientAvatar.set('');
     this.avatarError.set('');
   }

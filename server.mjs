@@ -14,6 +14,7 @@ import { parseImageUpload } from './lib/image-upload.mjs';
 import { validateNote, validateReview } from './lib/staff-actions.mjs';
 import { parseIfMatch, validateInstruction, validateMedication } from './lib/catalog.mjs';
 import { validateCareTeam, validatePassword, validatePatient } from './lib/patient.mjs';
+import { ACCESS_ENDED_MESSAGE, validAccessDays, validateAccess } from './lib/access.mjs';
 import { validateAdmin, validateProfessional, validateStatus } from './lib/people.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -237,6 +238,10 @@ const publish = async event => {
     }
   }
   for (const [client, clientSession] of eventClients) {
+    if (clientSession.role === 'patient' && await store.patientAccessEnded(clientSession.userId)) {
+      client.end();
+      continue;
+    }
     if (shouldDeliver(clientSession, event, audience)) client.write(payload);
   }
 };
@@ -326,6 +331,10 @@ const authorize = async (request, response) => {
     unauthorized(request, response);
     return null;
   }
+  if (session.accessEnded) {
+    json(request, response, 401, { error: ACCESS_ENDED_MESSAGE, code: 'access_ended' });
+    return null;
+  }
   const retryAfter = rateExceeded(rateKey('sess', tokenFingerprint(token)), rateSessionMax);
   if (retryAfter > 0) {
     console.log(`Rate limit de sessão estourado para ${session.userId} (${session.role}), ${rateSessionMax} por ${rateWindowMs}ms`);
@@ -400,6 +409,10 @@ const handleRequest = async (request, response) => {
         return;
       }
       await store.clearLoginFailures(keys);
+      if (account.role === 'patient' && await store.patientAccessEnded(account.userId)) {
+        json(request, response, 403, { error: ACCESS_ENDED_MESSAGE, code: 'access_ended' });
+        return;
+      }
       // Senha antiga em texto plano vira scrypt no primeiro login valido.
       if (!hashed) await store.rehashAccount(account, password);
       const token = await createSession({ role: account.role, userId: account.userId, name: account.name });
@@ -595,6 +608,8 @@ const handleRequest = async (request, response) => {
     if (item && request.method === 'DELETE') return { action: 'delete', raw: item[1] };
     if (password && request.method === 'PUT') return { action: 'password', raw: password[1] };
     if (team && request.method === 'PUT') return { action: 'team', raw: team[1] };
+    const access = /^\/api\/patients\/([^/]+)\/access$/.exec(pathname);
+    if (access && request.method === 'PUT') return { action: 'access', raw: access[1] };
     return null;
   })();
   if (patientRoute) {
@@ -617,12 +632,28 @@ const handleRequest = async (request, response) => {
         const input = validatePatient(raw);
         // Só o admin informa a equipe: o profissional que cria entra nela pelo gatilho do banco.
         const team = session.role === 'admin' && raw?.professionalIds !== undefined ? validateCareTeam(raw) : { ok: true, professionalIds: [] };
-        if (!input.ok || !team.ok) return invalid();
+        const accessDays = raw?.accessDays ?? null;
+        if (!input.ok || !team.ok || !validAccessDays(accessDays)) return invalid();
         const { patient, created } = await store.createPatient(session, {
-          values: input.values, password: input.password, clientId: input.clientId, professionalIds: team.professionalIds
+          values: input.values, password: input.password, clientId: input.clientId, professionalIds: team.professionalIds, accessDays
         });
         json(request, response, created ? 201 : 200, { patient });
         if (created) publishSafely({ type: 'patient.changed', patientId: patient.id, change: 'created' });
+        return;
+      }
+
+      if (patientRoute.action === 'access') {
+        const input = validateAccess(parseJson(await readBody(request, bodyLimits.message)));
+        if (!input.ok) return invalid();
+        const result = await store.setPatientAccess(session, { patientId, days: input.days, ended: input.ended });
+        // Encerrado: os streams abertos do paciente caem junto (o SSE nao reconfere a sessao).
+        if (input.ended) {
+          for (const [client, open] of eventClients) {
+            if (open.role === 'patient' && open.userId === patientId) client.end();
+          }
+        }
+        json(request, response, 200, result);
+        publishSafely({ type: 'patient.changed', patientId, change: 'updated' });
         return;
       }
 

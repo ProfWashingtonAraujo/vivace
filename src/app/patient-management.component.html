@@ -47,6 +47,11 @@
           <label class="text-xs font-bold">Senha<input type="password" autocomplete="new-password" [formField]="patientForm.password" class="form-input" placeholder="Mínimo de 8 caracteres" /></label>
           <label class="text-xs font-bold">Confirmar senha<input type="password" autocomplete="new-password" [formField]="patientForm.passwordConfirmation" class="form-input" placeholder="Digite novamente" /></label>
           @if (editingPatientId()) {<p class="sm:col-span-2 -mt-2 text-xs text-[#52627A]">Deixe os campos de senha vazios para manter a senha atual.</p>}
+          @if (!editingPatientId()) {
+            <label class="text-xs font-bold">Acesso liberado por<select [value]="accessChoice()" (change)="accessChoice.set($any($event.target).value)" class="form-input"><option value="">Sem prazo</option><option value="3">3 dias</option><option value="5">5 dias</option><option value="10">10 dias</option><option value="outro">Outra quantidade</option></select></label>
+            @if (accessChoice() === 'outro') {<label class="text-xs font-bold">Quantos dias<input type="number" min="1" max="365" [value]="accessOtherDays()" (input)="accessOtherDays.set($any($event.target).valueAsNumber)" class="form-input" /></label>}
+            @if (accessChoice()) {<p class="sm:col-span-2 -mt-2 text-xs text-[#52627A]">O dia de hoje conta como o primeiro. O acesso termina no fim do último dia.</p>}
+          }
         </fieldset>
 
         <div class="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
@@ -68,12 +73,15 @@
           <div class="min-w-0 flex-1 basis-48">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1"><strong>{{ patient.name }}</strong><span class="text-sm text-[#52627A]">{{ patient.age }} anos</span><span class="px-2 py-0.5 rounded-md text-xs font-bold" [class]="statusClasses(patient.status)">{{ statusLabel(patient.status) }}</span></div>
             <span class="block text-sm text-[#52627A]">{{ patient.procedure }} · D+{{ patient.postOpDay }}@if (patient.hospital) { · {{ patient.hospital }}}</span>
+            @if (patient.accessUntil) {<span class="inline-block mt-1 px-2 py-0.5 rounded-md text-xs font-bold" [class]="accessEnded(patient.accessUntil) ? 'bg-[#FFE5E0] text-[#C2412D]' : 'bg-[#E6F0FA] text-[#0B5CAB]'">{{ accessLabel(patient.accessUntil) }}</span>}
           </div>
           <div class="hidden md:block min-w-0 w-56 text-sm text-[#52627A]">
             <span class="block">{{ patient.phone }}</span>
             <span class="block truncate">{{ patient.email }}</span>
           </div>
-          <div class="flex gap-1 ml-auto">
+          <div class="flex flex-wrap items-center gap-1 ml-auto">
+            <select #renew (change)="renewAccess(patient, renew)" [attr.aria-label]="'Renovar acesso de ' + patient.name" class="px-2 py-2 text-sm font-bold text-[#0B5CAB] bg-white border border-[#D9E2EC] rounded-lg"><option value="renovar" selected disabled>Renovar</option><option value="3">3 dias</option><option value="5">5 dias</option><option value="10">10 dias</option><option value="outro">Outra quantidade</option><option value="">Sem prazo</option></select>
+            <button type="button" [class.invisible]="patient.accessUntil && accessEnded(patient.accessUntil)" (click)="endAccess(patient)" [attr.aria-label]="'Encerrar acesso de ' + patient.name" class="px-3 py-2 text-sm font-bold text-[#92400E] hover:bg-[#FEF3C7] rounded-lg">Encerrar agora</button>
             <button type="button" (click)="editPatient(patient)" [attr.aria-label]="'Editar ' + patient.name" class="px-3 py-2 text-sm font-bold text-[#0B5CAB] hover:bg-[#E6F0FA] rounded-lg">Editar</button>
             <button type="button" (click)="deletePatient(patient)" [attr.aria-label]="'Excluir ' + patient.name" class="px-3 py-2 text-sm font-bold text-[#BE123C] hover:bg-[#FFF1F2] rounded-lg">Excluir</button>
           </div>

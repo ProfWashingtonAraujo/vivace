@@ -60,6 +60,8 @@ export class VivaceService {
   readonly isLoggedIn = signal(this.storedSession !== null);
   // Aviso de falha ou conflito de uma gravação, mostrado pelo shell do app.
   readonly notice = signal<{ text: string; error: boolean } | null>(null);
+  // Por que a sessão caiu, para a tela de entrada explicar.
+  readonly endedMessage = signal('');
   readonly sessionName = signal(this.storedSession?.name ?? '');
   readonly sessionUserId = signal(this.storedSession?.userId ?? '');
   // Só o super administrador cria e apaga administradores; o servidor confere de novo.
@@ -111,6 +113,7 @@ export class VivaceService {
       if (!response.ok || !result.token || !result.role) {
         return { ok: false, message: result.error ?? 'Não foi possível entrar. Verifique a conexão e tente novamente.' };
       }
+      this.endedMessage.set('');
       this.token = result.token;
       this.currentRole.set(result.role);
       if (result.patientId) this.activePatientId.set(result.patientId);
@@ -260,9 +263,9 @@ export class VivaceService {
     return this.save('PUT', `/api/admins/${encodeURIComponent(id)}/password`, { body: { password } });
   }
 
-  addPatient(patient: Pick<Patient, 'name' | 'age' | 'gender' | 'email' | 'password' | 'phone' | 'cpf' | 'procedure' | 'surgeryDate' | 'dischargeDate' | 'hospital'>, avatar?: string): Promise<boolean> {
+  addPatient(patient: Pick<Patient, 'name' | 'age' | 'gender' | 'email' | 'password' | 'phone' | 'cpf' | 'procedure' | 'surgeryDate' | 'dischargeDate' | 'hospital'>, avatar?: string, accessDays: number | null = null): Promise<boolean> {
     return this.save('POST', '/api/patients', {
-      body: { ...patient, avatar: avatar || this.avatarFor(patient.name), clientId: this.newClientId('pat') }
+      body: { ...patient, accessDays, avatar: avatar || this.avatarFor(patient.name), clientId: this.newClientId('pat') }
     });
   }
 
@@ -423,6 +426,13 @@ export class VivaceService {
     return this.save('PUT', `/api/patients/${encodeURIComponent(patientId)}/status`, { body: { status } });
   }
 
+  // days: conta de hoje; null tira o prazo; 'end' encerra agora.
+  setPatientAccess(patientId: string, days: number | null | 'end'): Promise<boolean> {
+    return this.save('PUT', `/api/patients/${encodeURIComponent(patientId)}/access`, {
+      body: days === 'end' ? { ended: true } : { days }
+    });
+  }
+
   private avatarFor(name: string): string {
     return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=E6F0FA&color=0B5CAB`;
   }
@@ -437,7 +447,9 @@ export class VivaceService {
       // 401 atrasado da sessão antiga não pode deslogar a nova.
       if (this.token !== requestToken) return;
       if (response.status === 401) {
+        const ended = await response.json().catch(() => ({})) as { code?: string; error?: string };
         await this.handleUnauthorized();
+        if (ended.code === 'access_ended') this.endedMessage.set(ended.error ?? '');
         return;
       }
       if (!response.ok) {

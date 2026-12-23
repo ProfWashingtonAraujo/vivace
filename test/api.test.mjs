@@ -2103,3 +2103,72 @@ describe('Pressao arterial e pulso no check-in', () => {
     }
   });
 });
+
+describe('acesso do paciente com prazo', () => {
+  const message = 'Seu período de acesso terminou. Fale com a equipe.';
+  const day = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(Date.now() + offset * 86_400_000));
+  const setAccess = (token, id, body) => call(`/api/patients/${id}/access`, { method: 'PUT', token, body });
+
+  it('cadastra com prazo, encerra, renova e tira o prazo; a sessao aberta cai', async () => {
+    const staff = (await login('Rafaely Carvalho')).token;
+    const body = newPatient({ accessDays: 3 });
+    const created = await postPatient(staff, body);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const { id } = created.body.patient;
+    assert.equal(created.body.patient.accessUntil, day(2));
+
+    const entered = await loginAs(body.email, body.password, '10.9.7.1');
+    assert.equal(entered.status, 200);
+    const token = entered.body.token;
+    assert.equal((await setAccess(token, id, { days: 365 })).status, 403, 'o paciente nao mexe no proprio prazo');
+
+    assert.equal((await setAccess(staff, id, { ended: true })).status, 200);
+    const cut = await call('/api/state', { token });
+    assert.equal(cut.status, 401);
+    const refused = await loginAs(body.email, body.password, '10.9.7.2');
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.error, message);
+    const wrong = await loginAs(body.email, 'senha-errada', '10.9.7.3');
+    assert.equal(wrong.status, 401, 'senha errada nao revela que o acesso acabou');
+    assert.ok((await staffState(staff)).patients.some(item => item.id === id), 'a equipe segue vendo');
+
+    const renewed = await setAccess(staff, id, { days: 5 });
+    assert.equal(renewed.body.accessUntil, day(4));
+    assert.equal((await loginAs(body.email, body.password, '10.9.7.4')).status, 200);
+    assert.equal((await setAccess(staff, id, { days: null })).body.accessUntil, '');
+    assert.equal((await setAccess(staff, id, { days: 0 })).status, 400);
+    assert.equal((await setAccess(staff, 'nao-existe', { days: 3 })).status, 404);
+  });
+
+  it('prazo que vence sozinho derruba a sessao aberta, e o ultimo dia ainda entra', async () => {
+    const staff = (await login('Rafaely Carvalho')).token;
+    const body = newPatient({ accessDays: 1 });
+    const { id } = (await postPatient(staff, body)).body.patient;
+    const entered = await loginAs(body.email, body.password, '10.9.7.5');
+    assert.equal(entered.status, 200, 'hoje e o ultimo dia');
+    const owner = createPool('postgres://vivace:vivace@127.0.0.1:55432/vivace');
+    try {
+      const client = await owner.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query("SELECT set_config('app.role', 'admin', true), set_config('app.user_id', 'adm-1', true)");
+        await client.query('UPDATE patients SET access_until = $2 WHERE id = $1', [id, day(-1)]);
+        await client.query('COMMIT');
+      } finally {
+        client.release();
+      }
+    } finally {
+      await owner.end();
+    }
+    const cut = await call('/api/state', { token: entered.body.token });
+    assert.equal(cut.status, 401);
+    assert.equal(cut.body.error, message);
+  });
+
+  it('sem informar prazo, o cadastro fica sem prazo; prazo invalido 400', async () => {
+    const staff = (await login('Rafaely Carvalho')).token;
+    const created = await postPatient(staff, newPatient());
+    assert.equal(created.body.patient.accessUntil, undefined);
+    assert.equal((await postPatient(staff, newPatient({ accessDays: 400 }))).status, 400);
+  });
+});
