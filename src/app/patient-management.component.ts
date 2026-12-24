@@ -17,6 +17,8 @@ interface PatientFormModel {
   surgeryDate: string;
   dischargeDate: string;
   hospital: string;
+  surgeonName: string;
+  surgeonPhone: string;
   password: string;
   passwordConfirmation: string;
 }
@@ -161,6 +163,8 @@ export class PatientManagementComponent {
       surgeryDate: patient.surgeryDate,
       dischargeDate: patient.dischargeDate,
       hospital: patient.hospital,
+      surgeonName: patient.surgeonName ?? '',
+      surgeonPhone: patient.surgeonPhone ?? '',
       password: '',
       passwordConfirmation: ''
     });
@@ -222,7 +226,7 @@ export class PatientManagementComponent {
   private emptyPatient(): PatientFormModel {
     return {
       username: '', name: '', age: 18, gender: '', email: '', phone: '', cpf: '', procedure: '',
-      surgeryDate: '', dischargeDate: '', hospital: '', password: '', passwordConfirmation: ''
+      surgeryDate: '', dischargeDate: '', hospital: '', surgeonName: '', surgeonPhone: '', password: '', passwordConfirmation: ''
     };
   }
 

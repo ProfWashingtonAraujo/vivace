@@ -15,8 +15,9 @@
         <div class="flex gap-4"><img [src]="patient.avatar" [alt]="patient.name" class="w-20 h-20 rounded-2xl object-cover" /><div><h1 class="text-2xl font-bold">{{ patient.name }} <span class="text-xs px-3 py-1 bg-[#D1FAE5] text-[#0B5CAB] rounded-xl">D+{{ patient.postOpDay }}</span></h1><p class="text-sm font-bold text-[#0B5CAB]">{{ patient.procedure }}</p><p class="text-xs text-[#52627A] mt-1">{{ patient.age }} anos · CPF {{ patient.cpf }} · {{ patient.hospital }}</p>@if (patient.allergies.length) {<p class="inline-block mt-3 text-xs font-bold text-[#C2412D] bg-[#FFE5E0] px-3 py-1 rounded-full">Alergias: {{ patient.allergies.join(', ') }}</p>}</div></div>
         <dl class="bg-[#F8FAFC] rounded-2xl p-4 sm:p-5 border border-[#D9E2EC] text-xs w-full lg:w-96 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-3 items-start">
           <dt class="text-[#52627A]">Cirurgia</dt><dd class="font-bold text-right">{{ formatDate(patient.surgeryDate) }}</dd>
-          <dt class="text-[#52627A]">Cirurgião</dt><dd class="font-bold text-right leading-relaxed">{{ patient.surgeon }}</dd>
-          <dt class="text-[#52627A]">Contato</dt><dd class="text-right"><a [href]="'tel:' + patient.emergencyContact.phone" class="font-bold text-[#0B5CAB] leading-relaxed">{{ patient.emergencyContact.name }}</a></dd>
+          <dt class="text-[#52627A]">Cirurgião</dt><dd class="font-bold text-right leading-relaxed">{{ patient.surgeonName || patient.surgeon }}</dd>
+          <dt class="text-[#52627A]">Contato do cirurgião</dt><dd class="font-bold text-right">@if (patient.surgeonPhone) {<a [href]="'tel:' + patient.surgeonPhone" class="text-[#0B5CAB]">{{ patient.surgeonPhone }}</a>} @else {Não informado}</dd>
+          @if (patient.surgeonName) {<dt class="text-[#52627A]">Acompanhamento</dt><dd class="font-bold text-right leading-relaxed">{{ patient.surgeon }}</dd>}
         </dl>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-[#F1F5F9]">

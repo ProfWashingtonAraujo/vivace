@@ -72,6 +72,8 @@ const buildPatient = (row, { timeline, photos, medications, times, doses, checkI
   ...(row.access_until ? { accessUntil: row.access_until } : {}),
   hospital: row.hospital,
   surgeon,
+  ...(row.surgeon_name ? { surgeonName: row.surgeon_name } : {}),
+  ...(row.surgeon_phone && row.viewer_role !== 'patient' ? { surgeonPhone: row.surgeon_phone } : {}),
   anesthesiaType: row.anesthesia_type,
   allergies: row.allergies,
   status: row.status,
@@ -157,7 +159,7 @@ const readPatients = async (client, patientId = null) => {
   const filter = patientId === null ? '' : 'WHERE patient_id = $1';
   const params = patientId === null ? [] : [patientId];
   const all = patientId === null ? '' : 'WHERE id = $1';
-  const patientRows = await client.query(`SELECT * FROM patients ${all} ORDER BY position`, params);
+  const patientRows = await client.query(`SELECT *, app_role_name() AS viewer_role FROM patients ${all} ORDER BY position`, params);
   if (!patientRows.rows.length) return [];
 
   const teamRows = await client.query(`SELECT t.*, p.name, p.crm_coren

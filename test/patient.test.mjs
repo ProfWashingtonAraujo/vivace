@@ -50,7 +50,7 @@ describe('validatePatient (criar)', () => {
 
   it('so devolve campos do cadastro: id, versao, status e sinais nunca passam', () => {
     const result = validatePatient({ ...base, id: 'x', version: 9, status: 'critico', currentPain: 9, postOpDay: 99, careTeam: ['a'] });
-    assert.deepEqual(Object.keys(result.values).sort(), ['age', 'avatar', 'cpf', 'dischargeDate', 'email', 'gender', 'hospital', 'name', 'phone', 'procedure', 'surgeryDate', 'username'].sort());
+    assert.deepEqual(Object.keys(result.values).sort(), ['age', 'avatar', 'cpf', 'dischargeDate', 'email', 'gender', 'hospital', 'name', 'phone', 'procedure', 'surgeonName', 'surgeonPhone', 'surgeryDate', 'username'].sort());
   });
 
   it('aceita clientId curto como chave de idempotencia', () => {

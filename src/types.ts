@@ -95,6 +95,10 @@ export interface Patient {
   accessUntil?: string;
   hospital: string;
   surgeon: string;
+  /** Cirurgião responsável, quando não é quem acompanha no sistema. */
+  surgeonName?: string;
+  /** Só a equipe recebe. */
+  surgeonPhone?: string;
   anesthesiaType: string;
   allergies: string[];
   status: AlertSeverity;

@@ -264,13 +264,13 @@ export class VivaceService {
     return this.save('PUT', `/api/admins/${encodeURIComponent(id)}/password`, { body: { password } });
   }
 
-  addPatient(patient: Pick<Patient, 'username' | 'name' | 'age' | 'gender' | 'email' | 'password' | 'phone' | 'cpf' | 'procedure' | 'surgeryDate' | 'dischargeDate' | 'hospital'>, avatar?: string, accessDays: number | null = null): Promise<boolean> {
+  addPatient(patient: Pick<Patient, 'username' | 'name' | 'age' | 'gender' | 'email' | 'password' | 'phone' | 'cpf' | 'procedure' | 'surgeryDate' | 'dischargeDate' | 'hospital' | 'surgeonName' | 'surgeonPhone'>, avatar?: string, accessDays: number | null = null): Promise<boolean> {
     return this.save('POST', '/api/patients', {
       body: { ...patient, accessDays, avatar: avatar || this.avatarFor(patient.name), clientId: this.newClientId('pat') }
     });
   }
 
-  async updatePatientRegistration(id: string, changes: Pick<Patient, 'username' | 'name' | 'age' | 'gender' | 'email' | 'password' | 'phone' | 'cpf' | 'procedure' | 'surgeryDate' | 'dischargeDate' | 'hospital'>, avatar?: string, version?: number): Promise<boolean> {
+  async updatePatientRegistration(id: string, changes: Pick<Patient, 'username' | 'name' | 'age' | 'gender' | 'email' | 'password' | 'phone' | 'cpf' | 'procedure' | 'surgeryDate' | 'dischargeDate' | 'hospital' | 'surgeonName' | 'surgeonPhone'>, avatar?: string, version?: number): Promise<boolean> {
     const { password, ...fields } = changes;
     const body = { ...fields, ...(avatar === undefined ? {} : { avatar: avatar || this.avatarFor(changes.name) }) };
     const saved = await this.save('PATCH', `/api/patients/${encodeURIComponent(id)}`, {

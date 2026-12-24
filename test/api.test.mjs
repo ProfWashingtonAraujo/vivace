@@ -2256,3 +2256,26 @@ describe('usuario do paciente', () => {
     assert.equal(changed.body.patient.username, 'novo.usuario');
   });
 });
+
+describe('cirurgiao responsavel', () => {
+  it('a equipe grava e ve nome e telefone; o paciente nunca recebe o telefone', async () => {
+    const staff = (await login('Rafaely Carvalho')).token;
+    const body = newPatient({ surgeonName: ' Dra. Helena Prado ', surgeonPhone: '(88) 90000-1111' });
+    const created = await postPatient(staff, body);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const { id } = created.body.patient;
+    assert.deepEqual([created.body.patient.surgeonName, created.body.patient.surgeonPhone], ['Dra. Helena Prado', '(88) 90000-1111']);
+    assert.match(created.body.patient.surgeon, /Rafaely/, 'o acompanhamento continua com quem cadastrou');
+    assert.equal(patientOf(await staffState((await login('admin')).token), id).surgeonPhone, '(88) 90000-1111');
+
+    const patient = (await loginAs(body.email, body.password, '10.9.5.1')).body.token;
+    const own = await staffState(patient);
+    assert.equal(patientOf(own, id).surgeonName, 'Dra. Helena Prado');
+    assert.ok(!JSON.stringify(own).includes('90000-1111'), 'telefone nao pode chegar ao paciente');
+
+    const edited = await patchPatient(staff, id, { surgeonPhone: '' }, patientOf(await staffState(staff), id).version);
+    assert.equal(edited.status, 200, JSON.stringify(edited.body));
+    assert.equal(edited.body.patient.surgeonPhone, undefined);
+    assert.equal((await postPatient(staff, newPatient({ surgeonPhone: 'x'.repeat(31) }))).status, 400);
+  });
+});

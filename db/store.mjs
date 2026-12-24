@@ -683,12 +683,13 @@ export const createPatient = (session, { values, password, clientId, professiona
            id, name, age, gender, avatar, email, phone, cpf, procedure, surgery_date, discharge_date, hospital,
            anesthesia_type, allergies, status, post_op_day, last_check_in_time, current_pain, current_temp,
            blood_pressure, heart_rate, wound_review_pending, medication_adherence_percent,
-           emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, position, surgeon_label, username)
+           emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, position, surgeon_label, username, surgeon_name, surgeon_phone)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'Não informado','{}','estavel',$13,'Aguardando primeiro check-in',0,36.5,
                  'Não informado',0,false,100,'Não informado','','',
-                 (SELECT coalesce(max(position) + 1, 0) FROM patients),'',$14)`,
+                 (SELECT coalesce(max(position) + 1, 0) FROM patients),'',$14,$15,$16)`,
         [id, values.name, values.age, values.gender, values.avatar || defaultAvatar(values.name), values.email, values.phone,
-          values.cpf, values.procedure, values.surgeryDate, values.dischargeDate, values.hospital, postOpDay(values.surgeryDate), values.username]
+          values.cpf, values.procedure, values.surgeryDate, values.dischargeDate, values.hospital, postOpDay(values.surgeryDate), values.username,
+          values.surgeonName, values.surgeonPhone]
       );
       await storePassword(client, id, 'patient', password);
       // Depois do INSERT: o profissional ja esta na equipe e alcanca a linha.
@@ -710,7 +711,7 @@ export const createPatient = (session, { values, password, clientId, professiona
   });
 
 const PATIENT_FIELD_COLUMNS = {
-  username: 'username', name: 'name', email: 'email', age: 'age', gender: 'gender', phone: 'phone', cpf: 'cpf', procedure: 'procedure',
+  username: 'username', name: 'name', surgeonName: 'surgeon_name', surgeonPhone: 'surgeon_phone', email: 'email', age: 'age', gender: 'gender', phone: 'phone', cpf: 'cpf', procedure: 'procedure',
   hospital: 'hospital', surgeryDate: 'surgery_date', dischargeDate: 'discharge_date', avatar: 'avatar'
 };
 

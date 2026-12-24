@@ -37,6 +37,8 @@
           <label class="text-xs font-bold">Hospital<input [formField]="patientForm.hospital" class="form-input" placeholder="Unidade hospitalar" /></label>
           <label class="text-xs font-bold">Data da cirurgia<input type="date" [formField]="patientForm.surgeryDate" class="form-input" /></label>
           <label class="text-xs font-bold">Data da alta<input type="date" [formField]="patientForm.dischargeDate" class="form-input" /></label>
+          <label class="text-xs font-bold">Nome do cirurgião<input [formField]="patientForm.surgeonName" class="form-input" placeholder="Cirurgião responsável" /></label>
+          <label class="text-xs font-bold">Telefone do cirurgião<input [formField]="patientForm.surgeonPhone" autocomplete="off" class="form-input" placeholder="(00) 00000-0000" /><span class="block mt-1 font-normal text-[#52627A]">Visível só para a equipe.</span></label>
         </fieldset>
 
         <fieldset class="grid sm:grid-cols-2 gap-4 pt-6 border-t border-[#D9E2EC]">
