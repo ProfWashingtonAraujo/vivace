@@ -1050,7 +1050,7 @@ describe('Fase 2 / area 1: notas clinicas', () => {
 
   it('texto vazio, so espacos ou grande demais respondem 400', async () => {
     const staff = (await login('Rafaely Carvalho')).token;
-    for (const text of ['', '   ', 'x'.repeat(2_001), 42, undefined]) {
+    for (const text of ['', '   ', 'x'.repeat(6_001), 42, undefined]) {
       assert.equal((await postNote(staff, 'pat-1', { text })).status, 400, `texto ${JSON.stringify(text)?.slice(0, 20)}`);
     }
   });

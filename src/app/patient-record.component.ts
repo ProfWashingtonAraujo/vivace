@@ -90,6 +90,8 @@ export class PatientRecordComponent {
   readonly instructionMessage = signal('');
   /** Mesmo limite de lib/catalog.mjs. */
   readonly maxInstruction = 6_000;
+  /** Mesmo limite de lib/staff-actions.mjs. */
+  readonly maxNote = 6_000;
   readonly sendingChat = signal(false);
   readonly chatError = signal('');
   medicationModel = this.emptyMedication();
@@ -581,7 +583,7 @@ export class PatientRecordComponent {
   }
 
   async addNote(): Promise<void> {
-    if (!this.noteText.trim()) return;
+    if (!this.noteText.trim() || this.noteText.trim().length > this.maxNote) return;
     if (!await this.vivace.addClinicalNote(this.patient().id, this.noteText)) return;
     this.noteText = '';
     this.noteMessage.set('Nota salva no prontuário.');

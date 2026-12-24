@@ -29,11 +29,11 @@ describe('validateNote', () => {
     assert.equal(validateNote({ text: 'x', clientId: 'cn-abc' }).clientId, 'cn-abc');
   });
 
-  it('recusa texto vazio, so espacos, que nao e string ou acima de 2000', () => {
-    for (const text of ['', '   ', 42, null, undefined, {}, 'x'.repeat(2_001)]) {
+  it('recusa texto vazio, so espacos, que nao e string ou acima de 6000', () => {
+    for (const text of ['', '   ', 42, null, undefined, {}, 'x'.repeat(6_001)]) {
       assert.equal(validateNote({ text }).ok, false, `deveria recusar ${JSON.stringify(text)?.slice(0, 20)}`);
     }
-    assert.equal(validateNote({ text: 'x'.repeat(2_000) }).ok, true);
+    assert.equal(validateNote({ text: 'x'.repeat(6_000) }).ok, true);
   });
 
   it('ignora clientId que nao e texto curto', () => {
