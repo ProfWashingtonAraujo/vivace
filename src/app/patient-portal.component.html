@@ -96,7 +96,7 @@
           @for (instruction of patient.instructions; track instruction.id) {
             <article class="content-card" [class.md:col-span-2]="instruction.important" [class.bg-[#FFF1F2]]="instruction.important" [class.border-[#FF7F66]]="instruction.important">
               <span class="text-xs font-bold" [class.text-[#C2412D]]="instruction.important" [class.text-[#0B5CAB]]="!instruction.important">{{ ({curativo:'Curativo',alimentacao:'Alimentação',atividade:'Atividade',higiene:'Higiene',alerta:'Sinal de alerta',medicacao:'Medicação'})[instruction.category] }}</span>
-              <h3 class="font-bold mt-1" [class.text-[#C2412D]]="instruction.important">{{ instruction.title }}</h3><p class="text-xs text-[#52627A] mt-2">{{ instruction.content }}</p>
+              <h3 class="font-bold mt-1" [class.text-[#C2412D]]="instruction.important">{{ instruction.title }}</h3><p class="whitespace-pre-line text-xs text-[#52627A] mt-2">{{ instruction.content }}</p>
             </article>
           } @empty {
             <div class="md:col-span-2 content-card text-center py-10"><h3 class="font-bold">Nenhuma orientação disponível</h3><p class="text-xs text-[#52627A] mt-1">Sua equipe ainda não cadastrou cuidados específicos para esta etapa.</p></div>

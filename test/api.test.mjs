@@ -1400,7 +1400,7 @@ describe('Fase 2 / area 2: instrucoes de pos-operatorio', () => {
     const staff = (await login('Rafaely Carvalho')).token;
     for (const over of [
       { title: '' }, { title: 'x'.repeat(121) }, { category: 'inventada' }, { category: undefined },
-      { content: 'x'.repeat(2_001) }, { important: 'sim' }, { iconName: 'x'.repeat(51) }
+      { content: 'x'.repeat(6_001) }, { important: 'sim' }, { iconName: 'x'.repeat(51) }
     ]) {
       assert.equal((await postItem('instructions', staff, 'pat-1', instrBody(over))).status, 400, `deveria recusar ${JSON.stringify(over).slice(0, 60)}`);
     }

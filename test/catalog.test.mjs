@@ -134,8 +134,12 @@ describe('validateInstruction', () => {
     assert.equal(result.values.important, false);
   });
 
+  it('aceita um guia longo, de ate 6.000 caracteres', () => {
+    assert.equal(validateInstruction({ ...baseInstruction, content: 'x'.repeat(6_000) }).ok, true);
+  });
+
   it('recusa tamanhos acima do limite e tipos errados', () => {
-    for (const over of [{ title: 'x'.repeat(121) }, { content: 'x'.repeat(2_001) }, { important: 'sim' }, { iconName: 'x'.repeat(51) }, { iconName: 4 }]) {
+    for (const over of [{ title: 'x'.repeat(121) }, { content: 'x'.repeat(6_001) }, { important: 'sim' }, { iconName: 'x'.repeat(51) }, { iconName: 4 }]) {
       assert.equal(validateInstruction({ ...baseInstruction, ...over }).ok, false, JSON.stringify(over).slice(0, 40));
     }
   });

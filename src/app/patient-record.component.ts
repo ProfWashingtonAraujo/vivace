@@ -88,6 +88,8 @@ export class PatientRecordComponent {
   readonly editingInstructionId = signal<string | null>(null);
   private editingInstructionVersion?: number;
   readonly instructionMessage = signal('');
+  /** Mesmo limite de lib/catalog.mjs. */
+  readonly maxInstruction = 6_000;
   readonly sendingChat = signal(false);
   readonly chatError = signal('');
   medicationModel = this.emptyMedication();
