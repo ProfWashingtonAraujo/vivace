@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { defaultAvatar, postOpDay, validateCareTeam, validatePassword, validatePatient } from '../lib/patient.mjs';
 
 const base = {
+  username: 'base.user',
   name: 'Ana Souza', email: 'ana@email.com', password: 'senha-ok-123', age: 41, gender: 'Feminino', phone: '(11) 9', cpf: '000',
   procedure: 'Abdominoplastia', surgeryDate: '2026-11-01', dischargeDate: '2026-11-03', hospital: 'Hospital X'
 };
@@ -23,7 +24,7 @@ describe('validatePatient (criar)', () => {
   });
 
   it('os demais campos sao opcionais e viram texto vazio ou zero', () => {
-    const result = validatePatient({ name: 'X', email: 'x@y.com', password: 'senha-ok-123' });
+    const result = validatePatient({ username: 'xis', name: 'X', email: 'x@y.com', password: 'senha-ok-123' });
     assert.equal(result.ok, true);
     assert.deepEqual([result.values.age, result.values.gender, result.values.phone, result.values.surgeryDate], [0, '', '', '']);
   });
@@ -49,7 +50,7 @@ describe('validatePatient (criar)', () => {
 
   it('so devolve campos do cadastro: id, versao, status e sinais nunca passam', () => {
     const result = validatePatient({ ...base, id: 'x', version: 9, status: 'critico', currentPain: 9, postOpDay: 99, careTeam: ['a'] });
-    assert.deepEqual(Object.keys(result.values).sort(), ['age', 'avatar', 'cpf', 'dischargeDate', 'email', 'gender', 'hospital', 'name', 'phone', 'procedure', 'surgeryDate'].sort());
+    assert.deepEqual(Object.keys(result.values).sort(), ['age', 'avatar', 'cpf', 'dischargeDate', 'email', 'gender', 'hospital', 'name', 'phone', 'procedure', 'surgeryDate', 'username'].sort());
   });
 
   it('aceita clientId curto como chave de idempotencia', () => {

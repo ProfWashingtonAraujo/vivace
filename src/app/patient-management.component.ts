@@ -6,6 +6,7 @@ import { patientFormProblem } from './patient-form-problem';
 import { VivaceService } from './vivace.service';
 
 interface PatientFormModel {
+  username: string;
   name: string;
   age: number;
   gender: string;
@@ -40,7 +41,7 @@ export class PatientManagementComponent {
     const query = this.searchQuery().trim().toLowerCase();
     const list = this.vivace.patients();
     return query
-      ? list.filter(item => [item.name, item.procedure, item.hospital, item.cpf, item.email, item.phone].some(value => (value ?? '').toLowerCase().includes(query)))
+      ? list.filter(item => [item.name, item.username, item.procedure, item.hospital, item.cpf, item.email, item.phone].some(value => (value ?? '').toLowerCase().includes(query)))
       : list;
   });
   // Prazo de acesso escolhido no cadastro: '' (sem prazo), '3', '5', '10' ou 'outro'.
@@ -149,6 +150,7 @@ export class PatientManagementComponent {
     this.editingPatientId.set(patient.id);
     this.editingPatientVersion = patient.version;
     this.patientModel.set({
+      username: patient.username ?? '',
       name: patient.name,
       age: patient.age,
       gender: patient.gender,
@@ -219,7 +221,7 @@ export class PatientManagementComponent {
 
   private emptyPatient(): PatientFormModel {
     return {
-      name: '', age: 18, gender: '', email: '', phone: '', cpf: '', procedure: '',
+      username: '', name: '', age: 18, gender: '', email: '', phone: '', cpf: '', procedure: '',
       surgeryDate: '', dischargeDate: '', hospital: '', password: '', passwordConfirmation: ''
     };
   }

@@ -1450,6 +1450,7 @@ describe('Fase 2 / area 2: instrucoes de pos-operatorio', () => {
 // If-Match, apagar, trocar a senha) e equipe definida so pelo admin.
 
 const newPatient = (over = {}) => ({
+  username: `u${Math.random().toString(36).slice(2, 10)}`,
   name: 'Paciente 3b', email: `p3b-${Math.random().toString(36).slice(2, 9)}@email.com`, password: 'senha-3b-ok',
   age: 41, gender: 'Feminino', phone: '(11) 90000-0000', cpf: '000.000.000-00', procedure: 'Abdominoplastia',
   surgeryDate: '2026-11-01', dischargeDate: '2026-11-03', hospital: 'Hospital X', ...over
@@ -2218,5 +2219,40 @@ describe('relatorio de acessos dos pacientes', () => {
     assert.equal(week.series.reduce((sum, point) => sum + point.count, 0), week.patients.reduce((sum, row) => sum + row.accessCount, 0));
     const all = (await report(admin, 'all')).body;
     assert.equal(all.series.at(-1).key, today().slice(0, 7));
+  });
+});
+
+describe('usuario do paciente', () => {
+  it('e obrigatorio no cadastro, entra por ele e nao se repete', async () => {
+    const staff = (await login('Rafaely Carvalho')).token;
+    assert.equal((await postPatient(staff, newPatient({ username: undefined }))).status, 400);
+    assert.equal((await postPatient(staff, newPatient({ username: 'com espaco' }))).status, 400);
+
+    const body = newPatient({ username: 'Elizangela.Teste' });
+    const created = await postPatient(staff, body);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal(created.body.patient.username, 'elizangela.teste');
+    const entered = await loginAs('elizangela.teste', body.password, '10.9.6.1');
+    assert.equal(entered.status, 200);
+    assert.equal(entered.body.patientId ?? entered.body.userId, created.body.patient.id);
+    assert.equal((await loginAs(body.email, body.password, '10.9.6.2')).status, 200, 'e-mail continua valendo');
+
+    const other = newPatient({ email: 'prefixo.ocupado@email.com' });
+    assert.equal((await postPatient(staff, other)).status, 201);
+    for (const username of ['elizangela.teste', 'admin', 'prefixo.ocupado']) {
+      const refused = await postPatient(staff, newPatient({ username }));
+      assert.equal(refused.status, 409, `${username}: ${JSON.stringify(refused.body)}`);
+    }
+  });
+
+  it('cadastro antigo ganha usuario na edicao, sem tomar o de outro', async () => {
+    const staff = (await login('Rafaely Carvalho')).token;
+    const taken = newPatient();
+    assert.equal((await postPatient(staff, taken)).status, 201);
+    const { patient } = (await postPatient(staff, newPatient())).body;
+    assert.equal((await patchPatient(staff, patient.id, { username: taken.username }, patient.version)).status, 409);
+    const changed = await patchPatient(staff, patient.id, { username: 'novo.usuario' }, patient.version);
+    assert.equal(changed.status, 200, JSON.stringify(changed.body));
+    assert.equal(changed.body.patient.username, 'novo.usuario');
   });
 });

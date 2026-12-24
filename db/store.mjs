@@ -646,12 +646,19 @@ const conflict = (message, publicMessage) => Object.assign(new Error(message), {
 const rethrowPatientError = error => {
   if (error?.code === '23505') {
     if (error.constraint === 'admins_username_key') throw conflict('Username already registered', 'Usuário já cadastrado');
+    if (error.constraint === 'patients_username_key') throw conflict('Username already registered', 'Usuário já cadastrado');
     throw /email/i.test(`${error.constraint ?? ''} ${error.detail ?? ''}`)
       ? conflict('Email already registered', 'E-mail já cadastrado')
       : conflict('Patient id already used', 'Identificador já usado');
   }
   if (error?.code === '23503') throw notFoundOf('Professional');
   throw error;
+};
+
+const assertPatientUsernameFree = async (client, username, patientId) => {
+  if (!username) return;
+  const { rows } = await client.query('SELECT app_username_taken($1, $2) AS taken', [username, patientId]);
+  if (rows[0].taken) throw conflict('Username already registered', 'Este nome de usuário já está em uso');
 };
 
 const staffOrThrow = session => {
@@ -668,6 +675,7 @@ export const createPatient = (session, { values, password, clientId, professiona
     const id = clientId ?? `pat-${randomUUID()}`;
     const existing = await client.query('SELECT 1 FROM patients WHERE id = $1', [id]);
     if (existing.rows.length) return { patient: await readPatient(client, id), created: false };
+    await assertPatientUsernameFree(client, values.username, id);
 
     try {
       await client.query(
@@ -675,12 +683,12 @@ export const createPatient = (session, { values, password, clientId, professiona
            id, name, age, gender, avatar, email, phone, cpf, procedure, surgery_date, discharge_date, hospital,
            anesthesia_type, allergies, status, post_op_day, last_check_in_time, current_pain, current_temp,
            blood_pressure, heart_rate, wound_review_pending, medication_adherence_percent,
-           emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, position, surgeon_label)
+           emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, position, surgeon_label, username)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'Não informado','{}','estavel',$13,'Aguardando primeiro check-in',0,36.5,
                  'Não informado',0,false,100,'Não informado','','',
-                 (SELECT coalesce(max(position) + 1, 0) FROM patients),'')`,
+                 (SELECT coalesce(max(position) + 1, 0) FROM patients),'',$14)`,
         [id, values.name, values.age, values.gender, values.avatar || defaultAvatar(values.name), values.email, values.phone,
-          values.cpf, values.procedure, values.surgeryDate, values.dischargeDate, values.hospital, postOpDay(values.surgeryDate)]
+          values.cpf, values.procedure, values.surgeryDate, values.dischargeDate, values.hospital, postOpDay(values.surgeryDate), values.username]
       );
       await storePassword(client, id, 'patient', password);
       // Depois do INSERT: o profissional ja esta na equipe e alcanca a linha.
@@ -702,15 +710,17 @@ export const createPatient = (session, { values, password, clientId, professiona
   });
 
 const PATIENT_FIELD_COLUMNS = {
-  name: 'name', email: 'email', age: 'age', gender: 'gender', phone: 'phone', cpf: 'cpf', procedure: 'procedure',
+  username: 'username', name: 'name', email: 'email', age: 'age', gender: 'gender', phone: 'phone', cpf: 'cpf', procedure: 'procedure',
   hospital: 'hospital', surgeryDate: 'surgery_date', dischargeDate: 'discharge_date', avatar: 'avatar'
 };
 
 export const updatePatient = (session, { patientId, values, version }) =>
   withSession(pool, session, async client => {
     staffOrThrow(session);
-    const current = await client.query('SELECT name FROM patients WHERE id = $1', [patientId]);
+    const current = await client.query('SELECT name, username FROM patients WHERE id = $1', [patientId]);
     if (!current.rows[0]) throw notFound();
+
+    if (values.username !== current.rows[0].username) await assertPatientUsernameFree(client, values.username, patientId);
 
     const assignments = [];
     const params = [patientId, version];
@@ -884,7 +894,7 @@ const assertUsernameFree = async (client, username) => {
   const { rows } = await client.query(
     `SELECT 1 FROM professionals WHERE app_normalize(name) = $1 OR starts_with(app_normalize(email), $1 || '@')
       UNION ALL
-     SELECT 1 FROM patients WHERE app_normalize(name) = $1 OR starts_with(app_normalize(email), $1)
+     SELECT 1 FROM patients WHERE username = $1 OR app_normalize(name) = $1 OR starts_with(app_normalize(email), $1)
       LIMIT 1`,
     [username]
   );

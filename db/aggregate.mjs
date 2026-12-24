@@ -59,6 +59,7 @@ const buildPatient = (row, { timeline, photos, medications, times, doses, checkI
   id: row.id,
   version: row.version,
   name: row.name,
+  ...(row.username ? { username: row.username } : {}),
   age: row.age,
   gender: row.gender,
   avatar: row.avatar,

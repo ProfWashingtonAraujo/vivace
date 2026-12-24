@@ -89,6 +89,8 @@ export interface Patient {
   procedure: string;
   surgeryDate: string;
   dischargeDate: string;
+  /** Nome de usuário do portal. Ausente nos cadastros antigos. */
+  username?: string;
   /** Último dia de acesso ao portal (AAAA-MM-DD). Ausente: sem prazo. */
   accessUntil?: string;
   hospital: string;

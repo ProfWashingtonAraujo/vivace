@@ -42,6 +42,7 @@
         <fieldset class="grid sm:grid-cols-2 gap-4 pt-6 border-t border-[#D9E2EC]">
           <legend class="sr-only">Contato e acesso ao portal</legend>
           <h4 class="sm:col-span-2 text-sm font-bold text-[#0B2A4A]" aria-hidden="true">Contato e acesso ao portal</h4>
+          <label class="sm:col-span-2 text-xs font-bold">Nome de usuário<input [formField]="patientForm.username" autocomplete="off" autocapitalize="none" spellcheck="false" class="form-input" placeholder="Ex.: elizangela" /><span class="block mt-1 font-normal text-[#52627A]">É com ele que o paciente entra no portal.</span></label>
           <label class="text-xs font-bold">E-mail<input type="email" autocomplete="off" [formField]="patientForm.email" class="form-input" placeholder="paciente@email.com" /></label>
           <label class="text-xs font-bold">Telefone<input [formField]="patientForm.phone" class="form-input" placeholder="(00) 00000-0000" /></label>
           <label class="text-xs font-bold">Senha<span class="relative block"><input [type]="showPassword() ? 'text' : 'password'" autocomplete="new-password" [formField]="patientForm.password" class="form-input !pr-12" placeholder="Mínimo de 8 caracteres" /><button type="button" (click)="showPassword.set(!showPassword())" [attr.aria-label]="showPassword() ? 'Ocultar senha' : 'Mostrar senha'" [title]="showPassword() ? 'Ocultar senha' : 'Mostrar senha'" class="absolute inset-y-0 right-0 mt-1.5 w-12 grid place-items-center text-[#52627A] hover:text-[#0B5CAB]"><ng-container [ngTemplateOutlet]="eye" /></button></span></label>
@@ -80,6 +81,7 @@
           <div class="hidden md:block min-w-0 w-56 text-sm text-[#52627A]">
             <span class="block">{{ patient.phone }}</span>
             <span class="block truncate">{{ patient.email }}</span>
+            @if (patient.username) {<span class="block truncate">Usuário: <strong>{{ patient.username }}</strong></span>}
           </div>
           <div class="flex flex-wrap items-center gap-1 ml-auto">
             <select #renew (change)="renewAccess(patient, renew)" [attr.aria-label]="'Renovar acesso de ' + patient.name" class="px-2 py-2 text-sm font-bold text-[#0B5CAB] bg-white border border-[#D9E2EC] rounded-lg"><option value="renovar" selected disabled>Renovar</option><option value="3">3 dias</option><option value="5">5 dias</option><option value="10">10 dias</option><option value="outro">Outra quantidade</option><option value="">Sem prazo</option></select>
