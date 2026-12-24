@@ -247,7 +247,7 @@
 
     <div ngTabPanel value="notes">
     @if (activeTab() === 'notes') {<section class="content-card space-y-5">
-      <div><h2 class="font-bold">Anotações da equipe</h2><p class="text-sm text-[#52627A]">{{ patient.clinicalNotes.length }} {{ patient.clinicalNotes.length === 1 ? 'nota' : 'notas' }}. Visíveis apenas para a equipe: {{ patient.name }} não vê estas anotações.</p></div>
+      <div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="font-bold">Anotações da equipe</h2><p class="text-sm text-[#52627A]">{{ patient.clinicalNotes.length }} {{ patient.clinicalNotes.length === 1 ? 'nota' : 'notas' }}. Visíveis apenas para a equipe: {{ patient.name }} não vê estas anotações.</p></div>@if (patient.clinicalNotes.length) {<button type="button" (click)="exportNotes()" class="px-4 py-2.5 border border-[#0B5CAB] text-[#0B5CAB] hover:bg-[#E6F0FA] rounded-xl text-sm font-bold">Exportar PDF</button>}</div>
       <form (ngSubmit)="addNote()" class="p-4 bg-[#F8FAFC] border border-[#D9E2EC] rounded-2xl">
         <label for="clinical-note" class="text-sm font-bold">Nova evolução clínica</label>
         <textarea id="clinical-note" name="note" [(ngModel)]="noteText" (keydown.control.enter)="addNote()" (keydown.meta.enter)="addNote()" rows="4" placeholder="Descreva a evolução, condutas e combinados com o paciente" class="form-input resize-y"></textarea>
@@ -257,7 +257,7 @@
       <ol class="space-y-3">
         @for (note of patient.clinicalNotes; track note.id) {
           <li class="p-4 sm:p-5 bg-white border border-[#D9E2EC] border-l-4 border-l-[#0B5CAB] rounded-2xl">
-            <div class="flex flex-wrap items-baseline justify-between gap-x-3"><strong>{{ note.author }}</strong><time class="text-sm text-[#52627A]">{{ note.date }}</time></div>
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3"><strong>{{ note.author }}</strong><span class="flex items-center gap-3"><time class="text-sm text-[#52627A]">{{ note.date }}</time><button type="button" (click)="exportNotes(note.id)" [attr.aria-label]="'Exportar em PDF a nota de ' + note.date" class="text-sm font-bold text-[#0B5CAB] hover:underline">PDF</button></span></div>
             <p class="mt-1.5 text-sm leading-relaxed text-[#1B2B3F] whitespace-pre-line">{{ note.text }}</p>
           </li>
         } @empty {

@@ -148,3 +148,19 @@
 .dose-row[data-state='taken'] .dose-node i { border-color: #0A7A59; background: #0A7A59; }
 .dose-row[data-state='taken'] .dose-button { border-color: #9ADBC4; color: #0A7A59; }
 @media (prefers-reduced-motion: reduce) { .dose-ticks span { transition: none; } }
+
+/* Exportação da evolução clínica: na impressão sai só o documento. */
+#print-area { display: none; }
+
+@media print {
+  body:has(> #print-area) { background: #fff; }
+  body:has(> #print-area) > :not(#print-area) { display: none !important; }
+  #print-area { display: block; color: #000; font-size: 11pt; line-height: 1.45; }
+  #print-area h1 { font-size: 15pt; font-weight: 700; border-bottom: 2px solid #0B5CAB; padding-bottom: 6px; }
+  #print-area dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 12px 0 18px; }
+  #print-area dt { font-weight: 700; }
+  #print-area article { border-top: 1px solid #999; padding-top: 10px; margin-top: 14px; }
+  #print-area h2 { font-size: 11pt; font-weight: 700; break-after: avoid; margin-bottom: 6px; }
+  #print-area p { white-space: pre-line; }
+  #print-area footer { margin: 60px auto 0; width: 70%; border-top: 1px solid #000; padding-top: 4px; text-align: center; break-inside: avoid; }
+}

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import type { Options } from 'highcharts';
 import { HighchartsChartDirective } from 'highcharts-angular';
 import { AlertSeverity, DailyCheckIn, MedicationItem, PostOpInstruction, TimelineEvent, WoundPhoto } from '../types';
+import { evolutionFileName, evolutionHtml, printEvolution } from './evolution-print';
 import { VivaceService } from './vivace.service';
 import { pressureBand, pressureBandFromText } from './pressure';
 import { spo2Band } from './spo2';
@@ -567,6 +568,14 @@ export class PatientRecordComponent {
     this.sendingChat.set(false);
     if (saved) this.chatMessage = '';
     else this.chatError.set('Não foi possível enviar. Verifique a conexão e tente novamente.');
+  }
+
+  /** Sem noteId exporta todas as evoluções. */
+  exportNotes(noteId?: string): void {
+    const patient = this.patient();
+    const notes = noteId ? patient.clinicalNotes.filter(note => note.id === noteId) : patient.clinicalNotes;
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    printEvolution(evolutionHtml(patient, notes, this.vivace.currentProfessional()), evolutionFileName(patient.name, today));
   }
 
   async addNote(): Promise<void> {
