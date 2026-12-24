@@ -1,6 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { AlertSeverity, Patient } from '../types';
+import { patientFormProblem } from './patient-form-problem';
 import { VivaceService } from './vivace.service';
 
 interface PatientFormModel {
@@ -21,7 +23,7 @@ interface PatientFormModel {
 @Component({
   selector: 'vivace-patient-management',
   standalone: true,
-  imports: [FormField],
+  imports: [FormField, NgTemplateOutlet],
   templateUrl: './patient-management.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -32,6 +34,7 @@ export class PatientManagementComponent {
   readonly editingPatientId = signal<string | null>(null);
   private editingPatientVersion?: number;
   readonly formOpen = signal(false);
+  readonly showPassword = signal(false);
   readonly searchQuery = signal('');
   readonly filteredPatients = computed(() => {
     const query = this.searchQuery().trim().toLowerCase();
@@ -43,6 +46,16 @@ export class PatientManagementComponent {
   // Prazo de acesso escolhido no cadastro: '' (sem prazo), '3', '5', '10' ou 'outro'.
   readonly accessChoice = signal('');
   readonly accessOtherDays = signal(15);
+  private readonly chosenAccessDays = computed(() => {
+    const choice = this.accessChoice();
+    if (this.editingPatientId() || choice === '') return null;
+    return choice === 'outro' ? this.accessOtherDays() : Number(choice);
+  });
+  readonly saveAttempted = signal(false);
+  /** Depois da primeira tentativa, acompanha o que ainda falta, junto do botão. */
+  readonly formProblem = computed(() => this.saveAttempted()
+    ? patientFormProblem(this.patientModel(), { editing: Boolean(this.editingPatientId()), accessDays: this.chosenAccessDays() })
+    : '');
   readonly patientAvatar = signal('');
   readonly processingAvatar = signal(false);
   readonly avatarError = signal('');
@@ -62,9 +75,9 @@ export class PatientManagementComponent {
 
   savePatient(event: Event): void {
     event.preventDefault();
-    if (!this.validatePassword()) return;
-    const accessDays = this.editingPatientId() ? null : this.daysFrom(this.accessChoice(), this.accessOtherDays());
-    if (accessDays === undefined) return;
+    this.saveAttempted.set(true);
+    if (this.formProblem()) return;
+    const accessDays = this.chosenAccessDays();
     void submit(this.patientForm, async () => {
       const editingId = this.editingPatientId();
       const { passwordConfirmation: _, ...patient } = this.patientModel();
@@ -130,6 +143,8 @@ export class PatientManagementComponent {
   }
 
   editPatient(patient: Patient): void {
+    this.saveAttempted.set(false);
+    this.showPassword.set(false);
     this.formOpen.set(true);
     this.editingPatientId.set(patient.id);
     this.editingPatientVersion = patient.version;
@@ -153,6 +168,8 @@ export class PatientManagementComponent {
 
   cancelPatientEdit(): void {
     this.formOpen.set(false);
+    this.saveAttempted.set(false);
+    this.showPassword.set(false);
     this.editingPatientId.set(null);
     this.patientModel.set(this.emptyPatient());
     this.accessChoice.set('');
@@ -192,24 +209,6 @@ export class PatientManagementComponent {
     if (!await this.vivace.deletePatient(patient.id, patient.version)) return;
     if (this.editingPatientId() === patient.id) this.cancelPatientEdit();
     this.showFeedback('Paciente excluído com sucesso.');
-  }
-
-  private validatePassword(): boolean {
-    const model = this.patientModel();
-    if (!this.editingPatientId() && !model.password) {
-      this.showFeedback('Informe uma senha para o novo cadastro.', true);
-      return false;
-    }
-    if (!model.password && !model.passwordConfirmation) return true;
-    if (model.password.length < 8) {
-      this.showFeedback('A senha deve ter pelo menos 8 caracteres.', true);
-      return false;
-    }
-    if (model.password !== model.passwordConfirmation) {
-      this.showFeedback('A senha e a confirmação não coincidem.', true);
-      return false;
-    }
-    return true;
   }
 
   private showFeedback(message: string, error = false): void {
